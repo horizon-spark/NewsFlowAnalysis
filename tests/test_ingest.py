@@ -32,7 +32,7 @@ def _parsed(url: str, title: str, body: str) -> ParsedArticle:
 def test_parse_feed() -> None:
     articles = parse_feed(FIXTURE.read_bytes(), TEST_FEED)
 
-    assert len(articles) == 2
+    assert len(articles) == 3
     first = articles[0]
     assert first.title == "Пожар в Челябинске"
     assert first.url == "https://example.com/news/1"
@@ -40,6 +40,7 @@ def test_parse_feed() -> None:
     assert first.published_at is not None
     assert first.published_at.tzinfo is not None
     assert len(first.content_hash) == 64
+    assert articles[2].body == "В Миассе загорелся склад. Погибших нет."
 
 
 def test_persist_exact_duplicate(connection: Connection) -> None:

@@ -71,7 +71,8 @@ def _entry_body(entry) -> str:
     content = entry.get("content")
     if content:
         return strip_html(content[0].get("value"))
-    return strip_html(entry.get("summary") or entry.get("description"))
+    body = entry.get("summary") or entry.get("description") or entry.get("yandex_full-text")
+    return strip_html(body)
 
 
 def _entry_datetime(entry) -> datetime | None:

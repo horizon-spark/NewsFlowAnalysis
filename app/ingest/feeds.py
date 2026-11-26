@@ -10,8 +10,9 @@ class Feed:
     is_official: bool = False
 
 
-# Проверены вручную 26.11.2026. У МЧС и Росгидромета RSS не обнаружен —
-# для них понадобится отдельный HTML-адаптер, это шаг развития.
+# Проверены вручную 26.11.2026. Общие фиды — естественный поток для prevalence/precision;
+# МЧС — обогащённый официальный поток с полным текстом (yandex:full-text) для positives,
+# ролей, классов и credibility. Регионы МЧС совпадают с регионами 74.ru и v1.ru.
 FEEDS: tuple[Feed, ...] = (
     Feed(
         name="tass",
@@ -42,5 +43,26 @@ FEEDS: tuple[Feed, ...] = (
         url="https://v1.ru/rss/",
         source="v1.ru",
         kind="regional",
+    ),
+    Feed(
+        name="mchs",
+        url="https://www.mchs.gov.ru/deyatelnost/press-centr/novosti/rss",
+        source="МЧС России",
+        kind="official",
+        is_official=True,
+    ),
+    Feed(
+        name="mchs74",
+        url="https://74.mchs.gov.ru/deyatelnost/press-centr/novosti/rss",
+        source="МЧС Челябинской области",
+        kind="official",
+        is_official=True,
+    ),
+    Feed(
+        name="mchs34",
+        url="https://34.mchs.gov.ru/deyatelnost/press-centr/novosti/rss",
+        source="МЧС Волгоградской области",
+        kind="official",
+        is_official=True,
     ),
 )
