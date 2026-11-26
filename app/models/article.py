@@ -3,6 +3,7 @@ from datetime import datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -47,6 +49,16 @@ class Article(Base):
         Text, nullable=False, server_default=text("'dev'")
     )
 
+    # Диагностика пайплайна: не доменная роль, а результат обработки статьи.
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_relevant: Mapped[bool | None] = mapped_column(Boolean)
+    predicted_class: Mapped[str | None] = mapped_column(Text)
+    predicted_role: Mapped[str | None] = mapped_column(Text)
+    analysis: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    analysis_version: Mapped[str | None] = mapped_column(Text)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -77,5 +89,15 @@ class Article(Base):
             postgresql_using="hnsw",
             postgresql_with={"m": 16, "ef_construction": 64},
             postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+        Index(
+            "idx_articles_unprocessed",
+            "id",
+            postgresql_where=text("processed_at IS NULL"),
+        ),
+        Index(
+            "idx_articles_relevant",
+            "is_relevant",
+            postgresql_where=text("is_relevant IS NOT NULL"),
         ),
     )

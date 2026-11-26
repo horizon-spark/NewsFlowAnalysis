@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Статьи — NewsFlow Analyzer{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Статьи</h1>
+    <p>Диагностика пайплайна: что отсеклось, что прошло и почему.</p>
+  </div>
+</section>
+
+<form class="filters" method="get" action="/articles">
+  <select name="relevant" aria-label="Релевантность">
+    <option value="all" {% if relevant == "all" %}selected{% endif %}>Все</option>
+    <option value="yes" {% if relevant == "yes" %}selected{% endif %}>Релевантные</option>
+    <option value="no" {% if relevant == "no" %}selected{% endif %}>Нерелевантные</option>
+  </select>
+  <input type="search" name="q" value="{{ q }}" placeholder="Поиск по заголовку">
+  <button type="submit">Фильтр</button>
+  <a class="reset" href="/articles">Сбросить</a>
+</form>
+
+<div class="table-wrap">
+  <table class="articles">
+    <thead>
+      <tr>
+        <th>Дата</th>
+        <th>Источник</th>
+        <th>Заголовок</th>
+        <th>Релевантность</th>
+        <th>Класс / роль</th>
+        <th>Причины</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for article in articles %}
+      <tr>
+        <td>{{ format_dt(article.published_at) }}</td>
+        <td>{{ article.source or "—" }}</td>
+        <td><a href="{{ article.url }}" target="_blank" rel="noopener">{{ article.title }}</a></td>
+        <td>
+          {% if article.is_relevant is none %}
+          <span class="badge">не обработана</span>
+          {% elif article.is_relevant %}
+          <span class="badge badge-ok">да</span>
+          {% else %}
+          <span class="badge badge-muted">нет</span>
+          {% endif %}
+        </td>
+        <td>
+          {{ class_label(article.predicted_class) if article.predicted_class else "—" }}
+          /
+          {{ role_label(article.predicted_role) if article.predicted_role else "—" }}
+        </td>
+        <td class="reasons">{{ article.analysis.get("reasons", [])|join(", ") if article.analysis else "—" }}</td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="6" class="empty">Статей нет.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}NewsFlow Analyzer{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">NewsFlow<span>Analyzer</span></a>
+      <nav class="nav">
+        <a href="/">События</a>
+        <a href="/review">Ревью</a>
+        <a href="/articles">Статьи</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="container footer">
+    Прототип v0 · практика · семантический анализ новостных потоков
+  </footer>
+</body>
+</html>

@@ -38,6 +38,28 @@ uv run python -m app.ingest --feed tass --limit 20
 Повторный запуск идемпотентен: точные дубли отсекаются по `content_hash`,
 near-дубли сохраняются с `duplicate_of`, чтобы не терять охват источника.
 
+## Пайплайн и UI
+
+Эмбеддинги вынесены в extra, чтобы базовый веб-слой не тянул torch:
+
+```bash
+uv sync --extra ml
+uv run python -m app.pipeline --reset   # пересобрать события с нуля
+uv run python -m app.pipeline           # обработать новые статьи
+uv run uvicorn app.main:app --reload
+```
+
+Страницы:
+
+- `/` — список событий, фильтры по классу/типу, поиск;
+- `/events/{id}` — карточка события и все публикации;
+- `/review` — очередь `needs_review`;
+- `/articles` — диагностика статей: релевантность, роль, класс, причины.
+
+Спецификация v0 зафиксирована в `docs/pipeline.md`.
+`uv sync` без `--extra ml` удаляет torch/sentence-transformers —
+перед запуском пайплайна ставьте extra снова.
+
 ## Тесты
 
 ```bash
@@ -49,5 +71,9 @@ uv run pytest
 ## Структура
 
 - `app/models` — события, статьи и связи статья–событие
-- `migrations` — Alembic; `0001` создаёт схему и CHECK-инварианты, `0002` добавляет credibility
-- `tests` — проверки ограничений и health-check
+- `app/ingest` — RSS, нормализация, SimHash-дедупликация
+- `app/pipeline` — словарный анализ, эмбеддинги, кластеризация, агрегаты события
+- `app/templates`, `app/static` — минимальный UI на Jinja2
+- `migrations` — Alembic; `0001` создаёт схему и CHECK-инварианты, `0002` добавляет credibility, `0003` — диагностику статей
+- `docs/pipeline.md` — контракт pipeline v0
+- `tests` — ограничения схемы, анализ, кластеризация, UI и health-check

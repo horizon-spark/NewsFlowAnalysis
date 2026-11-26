@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ event.title or "Событие" }} — NewsFlow Analyzer{% endblock %}
+
+{% block content %}
+<a class="back" href="/">← К событиям</a>
+
+<header class="event-header">
+  <div class="badges">
+    <span class="badge kind-{{ event.kind }}">{{ kind_label(event.kind) }}</span>
+    {% if event.hazard_class %}
+    <span class="badge class-{{ event.hazard_class }}">{{ class_label(event.hazard_class) }}</span>
+    {% endif %}
+    {% if event.needs_review %}
+    <span class="badge badge-review">ревью</span>
+    {% endif %}
+  </div>
+  <h1>{{ event.title or "Без заголовка" }}</h1>
+  <div class="event-meta">
+    <span>{{ geo_label(event.geo) or "гео не определено" }}</span>
+    <span>{{ format_dt(event.occurred_at) }}</span>
+    <span>{{ mentions|length }} публ.</span>
+    <span>{{ source_count }} ист.</span>
+    <span>резонанс {{ "%.2f"|format(event.resonance) }}</span>
+    <span>доверие {{ "%.0f"|format(event.credibility * 100) }}%</span>
+  </div>
+</header>
+
+{% if event.severity %}
+<section class="panel">
+  <h2>Последствия</h2>
+  <p class="severity">{{ severity_summary(event.severity) }}</p>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Публикации</h2>
+  <div class="mentions">
+    {% for item in mentions %}
+    <article class="mention">
+      <div class="mention-head">
+        <span class="badge role-{{ item.mention.role }}">{{ role_label(item.mention.role) }}</span>
+        <span class="source">{{ item.article.source or "источник неизвестен" }}</span>
+        <time>{{ format_dt(item.article.published_at) }}</time>
+      </div>
+      <h3>
+        <a href="{{ item.article.url }}" target="_blank" rel="noopener">{{ item.article.title }}</a>
+      </h3>
+      {% if item.article.lead %}
+      <p class="lead">{{ item.article.lead }}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+{% if event.needs_review %}
+<form method="post" action="/events/{{ event.id }}/review">
+  <button type="submit">Отметить проверенным</button>
+</form>
+{% endif %}
+{% endblock %}
