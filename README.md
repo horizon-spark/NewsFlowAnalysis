@@ -31,5 +31,5 @@ uv run pytest
 ## Структура
 
 - `app/models` — события, статьи и связи статья–событие
-- `migrations` — Alembic; `0001` создаёт схему и CHECK-инварианты
+- `migrations` — Alembic; `0001` создаёт схему и CHECK-инварианты, `0002` добавляет credibility
 - `tests` — проверки ограничений и health-check

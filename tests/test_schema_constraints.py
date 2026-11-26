@@ -242,3 +242,49 @@ def test_duplicate_of_cannot_reference_self(connection: Connection) -> None:
             text("UPDATE articles SET duplicate_of = :article_id WHERE id = :article_id"),
             {"article_id": article_id},
         )
+
+
+def test_credibility_defaults_to_zero(connection: Connection) -> None:
+    event_id = insert_event(connection)
+
+    row = connection.execute(
+        text(
+            """
+            SELECT credibility, confirmation_count, official_confirmed
+            FROM events WHERE id = :event_id
+            """
+        ),
+        {"event_id": event_id},
+    ).one()
+
+    assert row.credibility == 0
+    assert row.confirmation_count == 0
+    assert row.official_confirmed is False
+
+
+def test_credibility_out_of_range_is_rejected(connection: Connection) -> None:
+    with pytest.raises(IntegrityError):
+        connection.execute(
+            text(
+                """
+                INSERT INTO events (
+                    kind, hazard_class, status, severity, resonance, centroid_n, credibility
+                )
+                VALUES ('incident', 'fire', 'open', '{}'::jsonb, 0, 0, 1.5)
+                """
+            )
+        )
+
+
+def test_negative_confirmation_count_is_rejected(connection: Connection) -> None:
+    with pytest.raises(IntegrityError):
+        connection.execute(
+            text(
+                """
+                INSERT INTO events (
+                    kind, hazard_class, status, severity, resonance, centroid_n, confirmation_count
+                )
+                VALUES ('incident', 'fire', 'open', '{}'::jsonb, 0, 0, -1)
+                """
+            )
+        )

@@ -59,6 +59,16 @@ class Event(Base):
     )
     resonance: Mapped[float] = mapped_column(Float, nullable=False, server_default=text("0"))
 
+    # Достоверность — отдельная ось от резонанса: заметность не равна доверию.
+    # Эвристика: независимые источники + официальное подтверждение + вес источника.
+    credibility: Mapped[float] = mapped_column(Float, nullable=False, server_default=text("0"))
+    confirmation_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    official_confirmed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+
     needs_review: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
@@ -94,10 +104,19 @@ class Event(Base):
             name="ck_events_centroid_consistency",
         ),
         CheckConstraint("centroid_n >= 0", name="ck_events_centroid_n_non_negative"),
+        CheckConstraint(
+            "credibility >= 0 AND credibility <= 1",
+            name="ck_events_credibility_range",
+        ),
+        CheckConstraint(
+            "confirmation_count >= 0",
+            name="ck_events_confirmation_count_non_negative",
+        ),
         Index("idx_events_kind", "kind"),
         Index("idx_events_hazard_class", "hazard_class"),
         Index("idx_events_occurred_at", "occurred_at"),
         Index("idx_events_resonance", text("resonance DESC")),
+        Index("idx_events_credibility", text("credibility DESC")),
         Index("idx_events_needs_review", "needs_review", postgresql_where=text("needs_review")),
         Index(
             "idx_events_other_reason",
