@@ -32,7 +32,9 @@ def engine() -> Iterator[Engine]:
         connect_args={"options": f"-csearch_path={schema},public"},
     )
     try:
-        Base.metadata.create_all(test_engine)
+        # checkfirst=True увидел бы таблицы public через search_path и не создал
+        # изолированные таблицы в тестовой схеме — тесты писали бы в public.
+        Base.metadata.create_all(test_engine, checkfirst=False)
         yield test_engine
     finally:
         test_engine.dispose()
