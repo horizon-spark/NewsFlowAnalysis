@@ -20,6 +20,19 @@ uv run uvicorn app.main:app --reload
 
 PostgreSQL слушает `localhost:5433`, чтобы не конфликтовать с локальным кластером на 5432.
 
+## Ingest
+
+```bash
+uv run python -m app.ingest --all --limit 50
+uv run python -m app.ingest --feed tass --limit 20
+```
+
+Живые фиды: ТАСС, РИА Новости, Интерфакс, 74.ru, v1.ru.
+У МЧС России и Росгидромета RSS не обнаружен — для них нужен отдельный HTML-адаптер.
+
+Повторный запуск идемпотентен: точные дубли отсекаются по `content_hash`,
+near-дубли сохраняются с `duplicate_of`, чтобы не терять охват источника.
+
 ## Тесты
 
 ```bash

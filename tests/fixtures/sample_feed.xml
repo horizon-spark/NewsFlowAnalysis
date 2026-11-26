@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Тестовая лента</title>
+    <link>https://example.com</link>
+    <description>Тестовый RSS для ingest</description>
+    <item>
+      <title>Пожар в Челябинске</title>
+      <link>https://example.com/news/1</link>
+      <description><![CDATA[<p>В Челябинске загорелся склад. Погибших нет.</p>]]></description>
+      <pubDate>Thu, 26 Nov 2026 10:00:00 +0500</pubDate>
+    </item>
+    <item>
+      <title>Штормовое предупреждение в Волгограде</title>
+      <link>https://example.com/news/2</link>
+      <description>Ожидается сильный ветер.</description>
+      <pubDate>Thu, 26 Nov 2026 11:00:00 +0300</pubDate>
+    </item>
+  </channel>
+</rss>
