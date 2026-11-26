@@ -52,6 +52,13 @@ FEEDS: tuple[Feed, ...] = (
         is_official=True,
     ),
     Feed(
+        name="mchs_oper",
+        url="https://www.mchs.gov.ru/deyatelnost/press-centr/operativnaya-informaciya/rss",
+        source="МЧС России",
+        kind="official",
+        is_official=True,
+    ),
+    Feed(
         name="mchs74",
         url="https://74.mchs.gov.ru/deyatelnost/press-centr/novosti/rss",
         source="МЧС Челябинской области",
