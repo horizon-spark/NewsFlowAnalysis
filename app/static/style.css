@@ -1857,3 +1857,58 @@ button:disabled {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* --- activity interval picker ------------------------------------------ */
+
+.activity-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin: 20px 0 12px;
+}
+
+.activity-toolbar h2 {
+  margin: 0;
+}
+
+.range-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.range-link {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.range-link:hover {
+  text-decoration: none;
+  border-color: #c7d7fe;
+  background: #f8faff;
+}
+
+.range-link.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .activity-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

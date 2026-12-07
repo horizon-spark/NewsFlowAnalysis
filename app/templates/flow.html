@@ -45,62 +45,72 @@
   </div>
 </section>
 
+<section class="activity-toolbar">
+  <div>
+    <h2>Активность по дням</h2>
+  </div>
+  <div class="range-picker">
+    <span>Интервал:</span>
+    {% for option in day_options %}
+    <a href="{{ request.url.include_query_params(days=option) }}"
+       class="range-link {% if days == option %}active{% endif %}">{{ option }} дн.</a>
+    {% endfor %}
+  </div>
+</section>
+
+{% if daily.points %}
 <section class="panel">
   <div class="panel-head">
     <div>
-      <h2>Активность по дням</h2>
+      <h2>Обработанные статьи</h2>
     </div>
-    <span class="muted">за период: {{ daily.total_articles }} статей · {{ daily.total_events }} событий</span>
+    <span class="muted">за {{ days }} дн.: {{ daily.total_articles }}</span>
   </div>
 
-  {% if daily.points %}
-  <div class="activity-grid">
-    <div class="activity-block">
-      <div class="activity-head">
-        <span>Обработано статей</span>
-        <strong>{{ daily.total_articles }}</strong>
+  <div class="timeline">
+    {% for point in daily.points %}
+    <div class="timeline-col" title="{{ point.day.strftime('%d.%m.%Y') }}: обработано {{ point.articles }}, релевантных {{ point.relevant }}">
+      <div class="timeline-bars">
+        <span class="timeline-bar all" style="height: {{ point.article_height }}%"></span>
+        <span class="timeline-bar relevant" style="height: {{ point.relevant_height }}%"></span>
       </div>
-      <div class="timeline">
-        {% for point in daily.points %}
-        <div class="timeline-col" title="{{ point.day.strftime('%d.%m.%Y') }}: обработано {{ point.articles }}, релевантных {{ point.relevant }}">
-          <div class="timeline-bars">
-            <span class="timeline-bar all" style="height: {{ point.article_height }}%"></span>
-            <span class="timeline-bar relevant" style="height: {{ point.relevant_height }}%"></span>
-          </div>
-          <span class="timeline-date">{{ point.day.strftime("%d.%m") }}</span>
-          <span class="timeline-count">{{ point.articles }}</span>
-        </div>
-        {% endfor %}
-      </div>
-      <div class="legend">
-        <span><i class="legend-dot all"></i> обработано</span>
-        <span><i class="legend-dot relevant"></i> релевантных</span>
-      </div>
+      <span class="timeline-date">{{ point.day.strftime("%d.%m") }}</span>
+      <span class="timeline-count">{{ point.articles }}</span>
     </div>
-
-    <div class="activity-block">
-      <div class="activity-head">
-        <span>Создано событий</span>
-        <strong>{{ daily.total_events }}</strong>
-      </div>
-      <div class="timeline">
-        {% for point in daily.points %}
-        <div class="timeline-col" title="{{ point.day.strftime('%d.%m.%Y') }}: создано {{ point.events }} событий">
-          <div class="timeline-bars">
-            <span class="timeline-bar events" style="height: {{ point.event_height }}%"></span>
-          </div>
-          <span class="timeline-date">{{ point.day.strftime("%d.%m") }}</span>
-          <span class="timeline-count">{{ point.events }}</span>
-        </div>
-        {% endfor %}
-      </div>
-      <div class="legend">
-        <span><i class="legend-dot events"></i> события</span>
-      </div>
-    </div>
+    {% endfor %}
   </div>
-  {% else %}
-  <p class="empty">Нет данных об обработке статей и создании событий.</p>
-  {% endif %}
+  <div class="legend">
+    <span><i class="legend-dot all"></i> обработано</span>
+    <span><i class="legend-dot relevant"></i> релевантных</span>
+  </div>
 </section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Созданные события</h2>
+    </div>
+    <span class="muted">за {{ days }} дн.: {{ daily.total_events }}</span>
+  </div>
+
+  <div class="timeline">
+    {% for point in daily.points %}
+    <div class="timeline-col" title="{{ point.day.strftime('%d.%m.%Y') }}: создано {{ point.events }} событий">
+      <div class="timeline-bars">
+        <span class="timeline-bar events" style="height: {{ point.event_height }}%"></span>
+      </div>
+      <span class="timeline-date">{{ point.day.strftime("%d.%m") }}</span>
+      <span class="timeline-count">{{ point.events }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="legend">
+    <span><i class="legend-dot events"></i> события</span>
+  </div>
+</section>
+{% else %}
+<section class="panel">
+  <p class="empty">Нет данных об обработке статей и создании событий.</p>
+</section>
+{% endif %}
 {% endblock %}

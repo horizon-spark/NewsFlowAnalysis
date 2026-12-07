@@ -100,8 +100,9 @@ def test_flow_page(connection: Connection) -> None:
     assert "Собрано из RSS" in response.text
     assert "Событий-кластеров" in response.text
     assert "Активность по дням" in response.text
-    assert "Обработано статей" in response.text
-    assert "Создано событий" in response.text
+    assert "Обработанные статьи" in response.text
+    assert "Созданные события" in response.text
+    assert "7 дн." in response.text
     assert "Авария на теплотрассе" not in response.text
 
 

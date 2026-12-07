@@ -95,6 +95,8 @@ COLLECTION_STATUS_LABELS = {
 SOURCE_ARTICLE_LIMIT = 30
 DEFAULT_PAGE_SIZE = 20
 PAGE_SIZE_OPTIONS = (10, 20, 50, 100)
+DEFAULT_ACTIVITY_DAYS = 14
+ACTIVITY_DAY_OPTIONS = (7, 14, 30, 90)
 
 
 def _enum_value(value) -> str | None:
@@ -368,8 +370,12 @@ def health() -> dict[str, str]:
 def flow_page(
     request: Request,
     session: Annotated[Session, Depends(get_session)],
+    days: int | None = None,
 ) -> HTMLResponse:
-    context = flow_data(session)
+    selected_days = days if days in ACTIVITY_DAY_OPTIONS else DEFAULT_ACTIVITY_DAYS
+    context = flow_data(session, days=selected_days)
+    context["days"] = selected_days
+    context["day_options"] = ACTIVITY_DAY_OPTIONS
     return templates.TemplateResponse(request=request, name="flow.html", context=context)
 
 

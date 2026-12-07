@@ -196,19 +196,17 @@ def daily_activity(session: Session, days: int = 14) -> DailyActivity:
         return DailyActivity(points=[], total_articles=0, total_relevant=0, total_events=0)
 
     latest = max(all_days)
-    earliest = min(all_days)
-    span = min(days, max((latest - earliest).days + 1, 1))
-    start = latest - timedelta(days=span - 1)
+    start = latest - timedelta(days=days - 1)
 
     points: list[DailyPoint] = []
     max_articles = max(
-        (articles.get(start + timedelta(days=index), (0, 0))[0] for index in range(span)), default=0
+        (articles.get(start + timedelta(days=index), (0, 0))[0] for index in range(days)), default=0
     )
     max_events = max(
-        (events.get(start + timedelta(days=index), 0) for index in range(span)), default=0
+        (events.get(start + timedelta(days=index), 0) for index in range(days)), default=0
     )
 
-    for index in range(span):
+    for index in range(days):
         day = start + timedelta(days=index)
         article_count, relevant_count = articles.get(day, (0, 0))
         event_count = events.get(day, 0)
@@ -236,12 +234,12 @@ def daily_activity(session: Session, days: int = 14) -> DailyActivity:
     )
 
 
-def flow_data(session: Session) -> dict:
+def flow_data(session: Session, *, days: int = 14) -> dict:
     snap = snapshot(session)
     return {
         "snapshot": snap,
         "funnel": funnel(snap),
-        "daily": daily_activity(session),
+        "daily": daily_activity(session, days=days),
     }
 
 
