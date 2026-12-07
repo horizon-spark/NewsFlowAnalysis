@@ -1,11 +1,12 @@
 # Handoff: NewsFlow Analyzer
 
 **Дата:** 07.12.2026  
-**Статус:** первое приближение доработано: пайплайн + визуализация результата;
-данные в локальной БД; UI-сервер запускается локально.  
+**Статус:** первая демо-версия зафиксирована: пайплайн + визуализация, данные в
+локальной БД, UI-сервер запускается локально; визуальная доработка (редакционная
+тема вместо дефолтного «нейроночного» дашборда) закоммичена.  
 **Репозиторий:** `/home/horizon-spark/GitHub/NewsFlowAnalyzer`  
-**Ветка:** `main`, последний коммит — `Add pipeline overview, review edits, and CSV
-export`; доработка визуализации закоммичена.
+**Ветка:** `main`, последний коммит — `Restyle UI with an editorial theme and
+freeze the v0 demo`.
 
 ## 1. Что это
 
@@ -84,10 +85,9 @@ docker compose up -d --wait db
 | Агрегаты `kind/credibility/resonance` | `app/pipeline/aggregation.py` | v0 |
 | CLI пайплайна | `app/pipeline/__main__.py`, `run.py` | готово |
 | Агрегаты для обзора | `app/analytics.py` | готово |
-| UI: обзор, события, карточка, ревью, статьи | `app/main.py`, `app/templates`, `app/static` | готово |
-| CSV-экспорт событий и статей | `app/main.py` | готово |
-| Ручная правка класса в ревью | `app/main.py`, `review.html`, `event.html` | v1 |
-| Тесты | `tests` | 66 passed |
+| UI: поток данных, события, источники, статьи, автосбор | `app/main.py`, `app/templates`, `app/static` | готово |
+| Визуальная тема (редакция) | `app/static/style.css`, `app/templates/base.html` | v1 |
+| Тесты | `tests` | 71 passed |
 
 Текущий демо-результат: **2 кластера предупреждений по 5 публикаций** (дневные
 прогнозы МЧС и сводки «На контроле») + 17 инцидентов/`other`. Инциденты в пуле
@@ -248,10 +248,11 @@ app/analytics.py       агрегаты для обзора пайплайна
 app/models/            Event, Article, ArticleMention, enum'ы
 app/ingest/            RSS, нормализация, SimHash, запись
 app/pipeline/          анализ, гео, severity, эмбеддинги, кластеризация
-app/templates/         base, overview, index, event, review, articles
-app/static/style.css   CSS
+app/templates/         base, flow, index, event, sources, source_detail,
+                       articles, collection, _macros
+app/static/style.css   CSS (редакционная тема)
 migrations/            0001–0003
-tests/                 66 тестов
+tests/                 71 тест
 docs/pipeline.md       контракт pipeline v0
 docs/referat_1_1...md  черновик главы 1.1
 README.md              установка на другой машине
@@ -262,7 +263,19 @@ README.md              установка на другой машине
 
 ## 13. Последние коммиты
 
+Текущий коммит — `Restyle UI with an editorial theme and freeze the v0 demo`
+(визуальная доработка: редакционная тема, тёплая палитра, наборные заголовки).
+
 ```
+7c8be14 Split activity charts and add interval selection
+6063a5e Show daily processing and event activity on data flow page
+dfa831a Add configurable pagination to events and articles
+792bf14 Compact UI with help dialogs and collapsible filters
+81e7e88 Add automatic collection scheduler and settings page
+96afb06 Split pipeline and sources into dedicated pages
+123fdbe Add pipeline overview, review edits, and CSV export
+31690b1 Remove abstracts
+fba34ac Add project handoff
 8b6fc7f Add cross-machine setup instructions
 67dbde1 Add pipeline v0, minimal UI, and integration tests
 b97d041 Add MCHS operational RSS feed

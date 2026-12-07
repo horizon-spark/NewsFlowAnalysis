@@ -4,12 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}NewsFlow Analyzer{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261207i">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b02e24'/%3E%3Cpath d='M9 21 L16 10 L23 21' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css?v=20261207r1">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a class="brand" href="/">NewsFlow<span>Analyzer</span></a>
+      <a class="brand" href="/">
+        <svg class="brand-mark" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="7" fill="#b02e24"/>
+          <path d="M9 21 L16 10 L23 21" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>NewsFlow&thinsp;<em>Analyzer</em></span>
+      </a>
       <nav class="nav">
         <a href="/flow" {% if request.url.path == "/flow" %}class="active"{% endif %}>Поток данных</a>
         <a href="/" {% if request.url.path == "/" %}class="active"{% endif %}>События</a>
@@ -25,7 +32,11 @@
   </main>
 
   <footer class="container footer">
-    <span>Прототип v0 · практика · семантический анализ новостных потоков</span>
+    <div>
+      <span class="footer-brand">NewsFlow Analyzer</span>
+      <span>прототип v0 · семантический анализ новостных потоков об опасных явлениях</span>
+    </div>
+    <span class="footer-meta">локальный прототип · без аутентификации</span>
   </footer>
 
   <script>
