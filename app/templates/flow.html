@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Поток данных — NewsFlow Analyzer{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Поток данных</h1>
+    <p>Этапы конвейера и число публикаций, которые остаются на каждом из них.</p>
+  </div>
+  <span class="muted">обработано {{ snapshot.processed }} из {{ snapshot.articles }}</span>
+</section>
+
+<section class="panel flow-panel">
+  <div class="flow-steps">
+    {% for step in funnel %}
+    <div class="flow-step">
+      <div class="flow-index">{{ loop.index }}</div>
+      <div class="flow-body">
+        <div class="flow-top">
+          <span class="flow-label">{{ step.label }}</span>
+          <span class="flow-value">{{ step.value }}</span>
+        </div>
+        <div class="bar-track">
+          <span class="bar-fill funnel-fill" style="width: {{ (step.value / snapshot.articles * 100) if snapshot.articles else 0 }}%"></span>
+        </div>
+        <div class="flow-foot">
+          <span>{{ step.hint }}</span>
+          <span>{{ step.share }}% к предыдущему шагу</span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel flow-note">
+  <h2>Что происходит между шагами</h2>
+  <ol class="flow-explain">
+    <li><strong>RSS.</strong> Каждый источник опрашивается вручную командой ingest.</li>
+    <li><strong>Дедупликация.</strong> Точные дубли отсекаются, near-дубли сохраняются со ссылкой на оригинал.</li>
+    <li><strong>Фильтр.</strong> Словарный анализ определяет релевантность, роль, класс, гео и severity.</li>
+    <li><strong>Кластеризация.</strong> Публикации объединяются в события по классу, гео, дате и косинусу эмбеддингов.</li>
+    <li><strong>События.</strong> Для кластера считаются резонанс и доверие.</li>
+  </ol>
+</section>
+{% endblock %}

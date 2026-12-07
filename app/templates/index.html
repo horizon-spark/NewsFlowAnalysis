@@ -7,29 +7,6 @@
     <h1>События</h1>
     <p>Кластеры публикаций об опасных явлениях, собранные из RSS.</p>
   </div>
-  <div class="head-actions">
-    <a class="button-link secondary" href="/overview">Обзор пайплайна</a>
-    <a class="button-link secondary" href="/export/events.csv">CSV</a>
-  </div>
-</section>
-
-<section class="stats">
-  <div class="stat">
-    <span class="stat-value">{{ stats.articles }}</span>
-    <span class="stat-label">статей</span>
-  </div>
-  <div class="stat">
-    <span class="stat-value">{{ stats.relevant }}</span>
-    <span class="stat-label">релевантных</span>
-  </div>
-  <div class="stat">
-    <span class="stat-value">{{ stats.events }}</span>
-    <span class="stat-label">событий</span>
-  </div>
-  <div class="stat">
-    <span class="stat-value">{{ stats.review }}</span>
-    <span class="stat-label">на ревью</span>
-  </div>
 </section>
 
 <form class="filters" method="get" action="/">
@@ -53,11 +30,6 @@
     {% endfor %}
   </select>
 
-  <label class="checkbox">
-    <input type="checkbox" name="review" value="on" {% if review %}checked{% endif %}>
-    только ревью
-  </label>
-
   <input type="search" name="q" value="{{ q }}" placeholder="Поиск по заголовку">
   <button type="submit">Фильтр</button>
   <a class="reset" href="/">Сбросить</a>
@@ -65,7 +37,6 @@
 
 <div class="list-summary">
   <span>Найдено: <strong>{{ cards|length }}</strong></span>
-  {% if review %}<span class="badge badge-review">только очередь ревью</span>{% endif %}
 </div>
 
 <div class="event-list">
@@ -81,9 +52,6 @@
         {% endif %}
         {% if card.event.official_confirmed %}
         <span class="badge badge-official">официально</span>
-        {% endif %}
-        {% if card.event.needs_review %}
-        <span class="badge badge-review">ревью</span>
         {% endif %}
       </div>
       <time class="event-date">{{ format_dt(card.event.occurred_at) }}</time>

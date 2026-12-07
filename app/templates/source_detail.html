@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ source.source }} — Источники — NewsFlow Analyzer{% endblock %}
+
+{% block content %}
+<a class="back" href="/sources">← К источникам</a>
+
+<header class="event-header source-header health-{{ source.status }}">
+  <div class="badges">
+    <span class="badge health-badge-{{ source.status }}">{{ source.status_label }}</span>
+    <span class="badge">{{ source.status_hint }}</span>
+  </div>
+  <h1>{{ source.source }}</h1>
+  <div class="event-meta">
+    <span>{{ source.articles }} статей</span>
+    <span>{{ source.relevant }} релевантных</span>
+    <span>{{ source.events }} событий</span>
+    <span>последняя публикация: {{ format_dt(source.latest_published or source.latest_fetched) }}</span>
+  </div>
+</header>
+
+<section class="stats source-stats">
+  <div class="stat">
+    <span class="stat-value">{{ source.articles }}</span>
+    <span class="stat-label">статей</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ source.relevant }}</span>
+    <span class="stat-label">релевантных · {{ source.relevant_share }}%</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ source.events }}</span>
+    <span class="stat-label">событий</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value">{{ source.unprocessed }}</span>
+    <span class="stat-label">не обработано</span>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Последние статьи</h2>
+      <p class="panel-note">До {{ articles|length }} публикаций источника.</p>
+    </div>
+    <a class="muted-link" href="/articles?source={{ source.source|urlencode }}">Все статьи источника →</a>
+  </div>
+
+  <div class="table-wrap inside">
+    <table class="articles">
+      <thead>
+        <tr>
+          <th>Дата</th>
+          <th>Заголовок</th>
+          <th>Релевантность</th>
+          <th>Класс / роль</th>
+          <th>Событие</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in articles %}
+        {% set article = row.article %}
+        <tr>
+          <td class="nowrap">{{ format_dt(article.published_at) }}</td>
+          <td>
+            <a href="{{ article.url }}" target="_blank" rel="noopener">{{ article.title }}</a>
+          </td>
+          <td>
+            {% if article.is_relevant is none %}
+            <span class="badge">не обработана</span>
+            {% elif article.is_relevant %}
+            <span class="badge badge-ok">да</span>
+            {% else %}
+            <span class="badge badge-muted">нет</span>
+            {% endif %}
+          </td>
+          <td class="nowrap">
+            {{ class_label(article.predicted_class) if article.predicted_class else "—" }}
+            <span class="muted">/</span>
+            {{ role_label(article.predicted_role) if article.predicted_role else "—" }}
+          </td>
+          <td>
+            {% if row.event_id %}
+            <a href="/events/{{ row.event_id }}">{{ row.event_title or ("Событие #" ~ row.event_id) }}</a>
+            {% else %}
+            <span class="muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">Статей нет.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>События источника</h2>
+      <p class="panel-note">Кластеры, в которых есть публикации этого источника.</p>
+    </div>
+  </div>
+
+  <div class="source-events">
+    {% for row in events %}
+    <a class="source-event" href="/events/{{ row.event.id }}">
+      <div class="source-event-title">
+        <span class="badge kind-{{ row.event.kind }}">{{ kind_label(row.event.kind) }}</span>
+        {% if row.event.hazard_class %}
+        <span class="badge class-{{ row.event.hazard_class }}">{{ class_label(row.event.hazard_class) }}</span>
+        {% endif %}
+        <strong>{{ row.event.title or "Без заголовка" }}</strong>
+      </div>
+      <div class="source-event-meta">
+        <span>{{ format_dt(row.event.occurred_at) }}</span>
+        <span>{{ row.article_count }} публ. источника</span>
+        <span>резонанс {{ "%.2f"|format(row.event.resonance) }}</span>
+      </div>
+    </a>
+    {% else %}
+    <p class="empty">У источника пока нет связанных событий.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

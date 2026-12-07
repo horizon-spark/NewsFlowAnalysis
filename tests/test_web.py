@@ -17,67 +17,10 @@ from app.models import (
     EventKind,
     EventStatus,
     HazardClass,
-    OtherReason,
 )
 
 
-def test_index_and_event_detail(connection: Connection) -> None:
-    with Session(bind=connection) as session:
-        event = Event(
-            kind=EventKind.INCIDENT,
-            hazard_class=HazardClass.FIRE,
-            status=EventStatus.OPEN,
-            title="Пожар в тестовом городе",
-            geo="ru-spb",
-            occurred_at=datetime(2026, 11, 26, 10, tzinfo=UTC),
-            severity={"injured": 2},
-            credibility=0.5,
-            resonance=1.2,
-            centroid_n=0,
-        )
-        session.add(event)
-        session.flush()
-
-        article = Article(
-            url="https://example.com/web-test",
-            source="Тест",
-            title="Пожар в тестовом городе",
-            lead="Тестовый лид",
-            body="Тестовое тело",
-            published_at=datetime(2026, 11, 26, 10, tzinfo=UTC),
-            content_hash=hashlib.sha256(b"web-test").hexdigest(),
-        )
-        session.add(article)
-        session.flush()
-
-        session.add(
-            ArticleMention(
-                article_id=article.id,
-                event_id=event.id,
-                role=ArticleRole.INCIDENT,
-            )
-        )
-        session.flush()
-
-        def override():
-            yield session
-
-        app.dependency_overrides[get_session] = override
-        try:
-            client = TestClient(app)
-            index = client.get("/")
-            detail = client.get(f"/events/{event.id}")
-        finally:
-            app.dependency_overrides.clear()
-
-    assert index.status_code == 200
-    assert "Пожар в тестовом городе" in index.text
-    assert detail.status_code == 200
-    assert "Пожар в тестовом городе" in detail.text
-    assert "Тестовый лид" in detail.text
-
-
-def _seed_event(session: Session, *, needs_review: bool = False) -> tuple[Event, Article]:
+def _seed_event(session: Session) -> tuple[Event, Article]:
     event = Event(
         kind=EventKind.INCIDENT,
         hazard_class=HazardClass.TECHNOGENIC,
@@ -88,7 +31,6 @@ def _seed_event(session: Session, *, needs_review: bool = False) -> tuple[Event,
         severity={"affected": 4000},
         credibility=0.5,
         resonance=1.2,
-        needs_review=needs_review,
         centroid_n=0,
     )
     session.add(event)
@@ -114,7 +56,51 @@ def _seed_event(session: Session, *, needs_review: bool = False) -> tuple[Event,
     return event, article
 
 
-def test_overview_and_csv_exports(connection: Connection) -> None:
+def test_index_and_event_detail(connection: Connection) -> None:
+    with Session(bind=connection) as session:
+        event, _ = _seed_event(session)
+
+        def override():
+            yield session
+
+        app.dependency_overrides[get_session] = override
+        try:
+            client = TestClient(app)
+            index = client.get("/")
+            detail = client.get(f"/events/{event.id}")
+        finally:
+            app.dependency_overrides.clear()
+
+    assert index.status_code == 200
+    assert "Авария на теплотрассе" in index.text
+    assert "/review" not in index.text
+    assert detail.status_code == 200
+    assert "Авария на теплотрассе" in detail.text
+    assert "Без тепла остались жители микрорайона" in detail.text
+    assert "Сохранить класс" not in detail.text
+
+
+def test_flow_page(connection: Connection) -> None:
+    with Session(bind=connection) as session:
+        _seed_event(session)
+
+        def override():
+            yield session
+
+        app.dependency_overrides[get_session] = override
+        try:
+            response = TestClient(app).get("/flow")
+        finally:
+            app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert "Поток данных" in response.text
+    assert "Собрано из RSS" in response.text
+    assert "Событий-кластеров" in response.text
+    assert "Авария на теплотрассе" not in response.text
+
+
+def test_sources_page_and_source_detail(connection: Connection) -> None:
     with Session(bind=connection) as session:
         event, article = _seed_event(session)
 
@@ -124,20 +110,19 @@ def test_overview_and_csv_exports(connection: Connection) -> None:
         app.dependency_overrides[get_session] = override
         try:
             client = TestClient(app)
-            overview = client.get("/overview")
-            events_csv = client.get("/export/events.csv")
-            articles_csv = client.get("/export/articles.csv")
+            sources = client.get("/sources")
+            detail = client.get("/sources/Тест")
         finally:
             app.dependency_overrides.clear()
 
-    assert overview.status_code == 200
-    assert "Обзор пайплайна" in overview.text
-    assert "Авария на теплотрассе" in overview.text
-    assert events_csv.status_code == 200
-    assert "id;kind;hazard_class" in events_csv.text
-    assert "Авария на теплотрассе" in events_csv.text
-    assert articles_csv.status_code == 200
-    assert article.title in articles_csv.text
+    assert sources.status_code == 200
+    assert "Тест" in sources.text
+    assert "В норме" in sources.text
+
+    assert detail.status_code == 200
+    assert article.title in detail.text
+    assert f"/events/{event.id}" in detail.text
+    assert "События источника" in detail.text
 
 
 def test_articles_filter_and_event_link(connection: Connection) -> None:
@@ -164,100 +149,32 @@ def test_articles_filter_and_event_link(connection: Connection) -> None:
             client = TestClient(app)
             relevant_page = client.get("/articles?relevant=yes")
             irrelevant_page = client.get("/articles?relevant=no")
+            source_page = client.get("/articles?source=Тест")
         finally:
             app.dependency_overrides.clear()
 
     assert relevant_page.status_code == 200
+    assert "Все статьи" in relevant_page.text
     assert article.title in relevant_page.text
     assert irrelevant.title not in relevant_page.text
     assert f"/events/{event.id}" in relevant_page.text
     assert irrelevant_page.status_code == 200
     assert irrelevant.title in irrelevant_page.text
+    assert source_page.status_code == 200
+    assert article.title in source_page.text
 
 
-def test_review_changes_class_and_closes_queue(connection: Connection) -> None:
-    with Session(bind=connection) as session:
-        event, _ = _seed_event(session, needs_review=True)
-
-        def override():
+def test_removed_pages_are_not_available(connection: Connection) -> None:
+    def override():
+        with Session(bind=connection) as session:
             yield session
 
-        app.dependency_overrides[get_session] = override
-        try:
-            client = TestClient(app)
-            response = client.post(
-                f"/events/{event.id}/review",
-                data={"hazard_class": "fire", "action": "approve"},
-                follow_redirects=False,
-            )
-        finally:
-            app.dependency_overrides.clear()
-
-        session.expire_all()
-        updated = session.get(Event, event.id)
-
-    assert response.status_code == 303
-    assert updated is not None
-    assert updated.hazard_class == HazardClass.FIRE
-    assert updated.other_reason is None
-    assert updated.needs_review is False
-
-
-def test_review_other_sets_low_confidence_reason(connection: Connection) -> None:
-    with Session(bind=connection) as session:
-        event, _ = _seed_event(session, needs_review=True)
-
-        def override():
-            yield session
-
-        app.dependency_overrides[get_session] = override
-        try:
-            client = TestClient(app)
-            response = client.post(
-                f"/events/{event.id}/review",
-                data={"hazard_class": "other", "action": "save"},
-                follow_redirects=False,
-            )
-        finally:
-            app.dependency_overrides.clear()
-
-        session.expire_all()
-        updated = session.get(Event, event.id)
-
-    assert response.status_code == 303
-    assert updated is not None
-    assert updated.hazard_class == HazardClass.OTHER
-    assert updated.other_reason == OtherReason.LOW_CONFIDENCE
-    assert updated.needs_review is True
-
-
-def test_review_rejects_other_class_for_warning(connection: Connection) -> None:
-    with Session(bind=connection) as session:
-        event = Event(
-            kind=EventKind.WARNING,
-            hazard_class=None,
-            status=EventStatus.OPEN,
-            title="Прогноз ЧС",
-            occurred_at=datetime(2026, 11, 26, 12, tzinfo=UTC),
-            credibility=0.5,
-            resonance=1.0,
-            centroid_n=0,
-        )
-        session.add(event)
-        session.flush()
-
-        def override():
-            yield session
-
-        app.dependency_overrides[get_session] = override
-        try:
-            client = TestClient(app)
-            response = client.post(
-                f"/events/{event.id}/review",
-                data={"hazard_class": "other", "action": "save"},
-                follow_redirects=False,
-            )
-        finally:
-            app.dependency_overrides.clear()
-
-    assert response.status_code == 400
+    app.dependency_overrides[get_session] = override
+    try:
+        client = TestClient(app)
+        assert client.get("/review").status_code == 404
+        assert client.get("/overview").status_code == 404
+        assert client.get("/export/events.csv").status_code == 404
+        assert client.get("/export/articles.csv").status_code == 404
+    finally:
+        app.dependency_overrides.clear()

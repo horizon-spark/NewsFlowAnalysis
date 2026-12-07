@@ -15,9 +15,6 @@
     {% if event.official_confirmed %}
     <span class="badge badge-official">официально</span>
     {% endif %}
-    {% if event.needs_review %}
-    <span class="badge badge-review">ревью</span>
-    {% endif %}
   </div>
   <h1>{{ event.title or "Без заголовка" }}</h1>
   <div class="event-meta">
@@ -79,14 +76,14 @@
   <section class="panel">
     <div class="panel-head">
       <div>
-        <h2>Источники и проверка</h2>
-        <p class="panel-note">Кто опубликовал и что можно исправить вручную.</p>
+        <h2>Источники</h2>
+        <p class="panel-note">Кто опубликовал материалы об этом событии.</p>
       </div>
     </div>
 
     <div class="source-chips">
       {% for name, count in sources %}
-      <span class="source-chip">{{ name }} <b>{{ count }}</b></span>
+      <a class="source-chip" href="/sources/{{ name|urlencode }}">{{ name }} <b>{{ count }}</b></a>
       {% else %}
       <span class="muted">Источники не указаны.</span>
       {% endfor %}
@@ -106,21 +103,6 @@
         <span class="rank-label">организаций</span>
       </div>
     </div>
-
-    <form class="review-form" method="post" action="/events/{{ event.id }}/review">
-      <label for="hazard_class">Класс опасного явления</label>
-      <select id="hazard_class" name="hazard_class" aria-label="Класс опасного явления">
-        {% for value, label in class_options %}
-        <option value="{{ value }}" {% if event.hazard_class and event.hazard_class.value == value %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-      <div class="form-actions">
-        <button type="submit" name="action" value="save">Сохранить класс</button>
-        {% if event.needs_review %}
-        <button type="submit" name="action" value="approve" class="button-secondary">Проверено</button>
-        {% endif %}
-      </div>
-    </form>
   </section>
 </div>
 

@@ -1,13 +1,13 @@
-"""Сводные показатели пайплайна для страницы обзора.
+"""Сводные показатели пайплайна и здоровье источников.
 
 Модуль намеренно не знает о шаблонах: он возвращает простые структуры,
-которые UI раскладывает по карточкам и графикам.
+которые UI раскладывает по карточкам и этапам конвейера.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime
 
 from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
@@ -38,41 +38,6 @@ class Snapshot:
         base = self.processed or self.articles
         return round(self.relevant / base * 100, 1) if base else 0.0
 
-    @property
-    def linked_share(self) -> float:
-        return round(self.linked_articles / self.relevant * 100, 1) if self.relevant else 0.0
-
-    @property
-    def review_share(self) -> float:
-        return round(self.review / self.events * 100, 1) if self.events else 0.0
-
-
-@dataclass(frozen=True)
-class DistributionItem:
-    key: str
-    value: int
-    share: float
-
-
-@dataclass(frozen=True)
-class SourceRow:
-    source: str
-    articles: int
-    relevant: int
-    events: int
-    share: float
-
-
-@dataclass(frozen=True)
-class TimelinePoint:
-    day: date
-    articles: int
-    relevant: int
-    events: int
-    article_height: float
-    relevant_height: float
-    event_height: float
-
 
 @dataclass(frozen=True)
 class FunnelStep:
@@ -80,6 +45,31 @@ class FunnelStep:
     value: int
     share: float
     hint: str
+
+
+@dataclass(frozen=True)
+class SourceHealth:
+    source: str
+    articles: int
+    relevant: int
+    events: int
+    unprocessed: int
+    latest_published: datetime | None
+    latest_fetched: datetime | None
+    freshness_days: int | None
+    relevant_share: float
+    status: str
+    status_label: str
+    status_hint: str
+
+
+_STATUS_LABELS = {
+    "ok": "В норме",
+    "lagging": "Отстаёт",
+    "stale": "Устарел",
+    "empty": "Нет данных",
+}
+_STATUS_ORDER = {"stale": 0, "lagging": 1, "empty": 2, "ok": 3}
 
 
 def snapshot(session: Session) -> Snapshot:
@@ -126,137 +116,6 @@ def snapshot(session: Session) -> Snapshot:
     )
 
 
-def _distribution(
-    rows: list[tuple[str | None, int]], *, empty_key: str = "none"
-) -> list[DistributionItem]:
-    total = sum(int(value) for _, value in rows)
-    items = [
-        DistributionItem(
-            key=key or empty_key,
-            value=int(value),
-            share=round(int(value) / total * 100, 1) if total else 0.0,
-        )
-        for key, value in rows
-    ]
-    return sorted(items, key=lambda item: (-item.value, item.key))
-
-
-def events_by_class(session: Session) -> list[DistributionItem]:
-    rows = session.execute(
-        select(Event.hazard_class, func.count())
-        .group_by(Event.hazard_class)
-        .order_by(func.count().desc())
-    ).all()
-    return _distribution([(value.value if value else None, count) for value, count in rows])
-
-
-def events_by_kind(session: Session) -> list[DistributionItem]:
-    rows = session.execute(
-        select(Event.kind, func.count()).group_by(Event.kind).order_by(func.count().desc())
-    ).all()
-    return _distribution([(value.value if value else None, count) for value, count in rows])
-
-
-def roles_of_relevant(session: Session) -> list[DistributionItem]:
-    rows = session.execute(
-        select(Article.predicted_role, func.count())
-        .where(Article.is_relevant.is_(True))
-        .group_by(Article.predicted_role)
-        .order_by(func.count().desc())
-    ).all()
-    return _distribution([(value or None, count) for value, count in rows])
-
-
-def sources_breakdown(session: Session, limit: int = 12) -> list[SourceRow]:
-    rows = session.execute(
-        select(
-            Article.source,
-            func.count(Article.id).label("articles"),
-            func.count(Article.id).filter(Article.is_relevant.is_(True)).label("relevant"),
-            func.count(distinct(ArticleMention.event_id)).label("events"),
-        )
-        .outerjoin(ArticleMention, ArticleMention.article_id == Article.id)
-        .group_by(Article.source)
-        .order_by(func.count(Article.id).desc())
-        .limit(limit)
-    ).all()
-
-    max_articles = max((int(row.articles or 0) for row in rows), default=0)
-    return [
-        SourceRow(
-            source=row.source or "неизвестен",
-            articles=int(row.articles or 0),
-            relevant=int(row.relevant or 0),
-            events=int(row.events or 0),
-            share=round(int(row.articles or 0) / max_articles * 100, 1) if max_articles else 0.0,
-        )
-        for row in rows
-    ]
-
-
-def timeline(session: Session, days: int = 14) -> list[TimelinePoint]:
-    latest = session.scalar(select(func.max(func.date(Article.published_at))))
-    if latest is None:
-        return []
-
-    if isinstance(latest, str):
-        latest = date.fromisoformat(latest)
-
-    earliest = session.scalar(select(func.min(func.date(Article.published_at))))
-    if isinstance(earliest, str):
-        earliest = date.fromisoformat(earliest)
-    if earliest is not None:
-        span = (latest - earliest).days + 1
-        days = min(days, max(span, 1))
-
-    start = latest - timedelta(days=days - 1)
-
-    article_rows = session.execute(
-        select(
-            func.date(Article.published_at).label("day"),
-            func.count().label("articles"),
-            func.count().filter(Article.is_relevant.is_(True)).label("relevant"),
-        )
-        .where(func.date(Article.published_at) >= start)
-        .group_by(func.date(Article.published_at))
-    ).all()
-    event_rows = session.execute(
-        select(func.date(Event.occurred_at).label("day"), func.count().label("events"))
-        .where(func.date(Event.occurred_at) >= start)
-        .group_by(func.date(Event.occurred_at))
-    ).all()
-
-    def _as_date(value) -> date:
-        return date.fromisoformat(value) if isinstance(value, str) else value
-
-    articles = {_as_date(row.day): (int(row.articles), int(row.relevant)) for row in article_rows}
-    events = {_as_date(row.day): int(row.events) for row in event_rows}
-    max_events = max(events.values(), default=0)
-    max_articles = max((row[0] for row in articles.values()), default=0)
-
-    points: list[TimelinePoint] = []
-    for offset in range(days):
-        day = start + timedelta(days=offset)
-        article_count, relevant_count = articles.get(day, (0, 0))
-        event_count = events.get(day, 0)
-        points.append(
-            TimelinePoint(
-                day=day,
-                articles=article_count,
-                relevant=relevant_count,
-                events=event_count,
-                article_height=round(article_count / max_articles * 100, 1)
-                if max_articles
-                else 0.0,
-                relevant_height=round(relevant_count / max_articles * 100, 1)
-                if max_articles
-                else 0.0,
-                event_height=round(event_count / max_events * 100, 1) if max_events else 0.0,
-            )
-        )
-    return points
-
-
 def funnel(snap: Snapshot) -> list[FunnelStep]:
     def _share(value: int, base: int) -> float:
         return round(value / base * 100, 1) if base else 0.0
@@ -290,14 +149,85 @@ def funnel(snap: Snapshot) -> list[FunnelStep]:
     ]
 
 
-def dashboard(session: Session, *, timeline_days: int = 14) -> dict:
+def flow_data(session: Session) -> dict:
     snap = snapshot(session)
-    return {
-        "snapshot": snap,
-        "class_distribution": events_by_class(session),
-        "kind_distribution": events_by_kind(session),
-        "role_distribution": roles_of_relevant(session),
-        "sources": sources_breakdown(session),
-        "timeline": timeline(session, timeline_days),
-        "funnel": funnel(snap),
-    }
+    return {"snapshot": snap, "funnel": funnel(snap)}
+
+
+def _health_status(articles: int, freshness_days: int | None) -> tuple[str, str, str]:
+    if articles == 0:
+        return "empty", _STATUS_LABELS["empty"], "Статей в базе нет"
+    if freshness_days is None:
+        return "empty", _STATUS_LABELS["empty"], "Нет даты публикации"
+    if freshness_days <= 1:
+        return "ok", _STATUS_LABELS["ok"], "Публикации поступают"
+    if freshness_days <= 7:
+        return (
+            "lagging",
+            _STATUS_LABELS["lagging"],
+            f"Последняя публикация {freshness_days} дн. назад",
+        )
+    return (
+        "stale",
+        _STATUS_LABELS["stale"],
+        f"Нет новых публикаций {freshness_days} дн.",
+    )
+
+
+def source_health_list(session: Session) -> list[SourceHealth]:
+    global_latest = session.scalar(
+        select(func.max(func.coalesce(Article.published_at, Article.fetched_at)))
+    )
+    if isinstance(global_latest, str):
+        global_latest = datetime.fromisoformat(global_latest)
+    reference_date: date | None = global_latest.date() if global_latest else None
+
+    rows = session.execute(
+        select(
+            Article.source,
+            func.count(Article.id).label("articles"),
+            func.count(Article.id).filter(Article.is_relevant.is_(True)).label("relevant"),
+            func.count(distinct(ArticleMention.event_id)).label("events"),
+            func.count(Article.id).filter(Article.processed_at.is_(None)).label("unprocessed"),
+            func.max(Article.published_at).label("latest_published"),
+            func.max(Article.fetched_at).label("latest_fetched"),
+        )
+        .outerjoin(ArticleMention, ArticleMention.article_id == Article.id)
+        .group_by(Article.source)
+    ).all()
+
+    items: list[SourceHealth] = []
+    for row in rows:
+        source = row.source or "неизвестен"
+        articles = int(row.articles or 0)
+        latest_published = row.latest_published
+        latest_fetched = row.latest_fetched
+        latest_at = latest_published or latest_fetched
+        freshness_days = (
+            (reference_date - latest_at.date()).days
+            if reference_date is not None and latest_at is not None
+            else None
+        )
+        status, status_label, status_hint = _health_status(articles, freshness_days)
+        relevant = int(row.relevant or 0)
+        items.append(
+            SourceHealth(
+                source=source,
+                articles=articles,
+                relevant=relevant,
+                events=int(row.events or 0),
+                unprocessed=int(row.unprocessed or 0),
+                latest_published=latest_published,
+                latest_fetched=latest_fetched,
+                freshness_days=freshness_days,
+                relevant_share=round(relevant / articles * 100, 1) if articles else 0.0,
+                status=status,
+                status_label=status_label,
+                status_hint=status_hint,
+            )
+        )
+
+    return sorted(
+        items,
+        key=lambda item: (_STATUS_ORDER[item.status], -item.articles, item.source),
+    )
