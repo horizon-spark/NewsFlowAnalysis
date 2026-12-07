@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}NewsFlow Analyzer{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=20261207">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="/">NewsFlow<span>Analyzer</span></a>
       <nav class="nav">
-        <a href="/">События</a>
-        <a href="/review">Ревью</a>
-        <a href="/articles">Статьи</a>
+        <a href="/overview" {% if request.url.path == "/overview" %}class="active"{% endif %}>Обзор</a>
+        <a href="/" {% if request.url.path == "/" %}class="active"{% endif %}>События</a>
+        <a href="/review" {% if request.url.path == "/review" %}class="active"{% endif %}>Ревью</a>
+        <a href="/articles" {% if request.url.path == "/articles" %}class="active"{% endif %}>Статьи</a>
       </nav>
     </div>
   </header>
@@ -23,7 +24,12 @@
   </main>
 
   <footer class="container footer">
-    Прототип v0 · практика · семантический анализ новостных потоков
+    <span>Прототип v0 · практика · семантический анализ новостных потоков</span>
+    <span class="footer-links">
+      <a href="/overview">Обзор</a>
+      <a href="/export/events.csv">События CSV</a>
+      <a href="/export/articles.csv">Статьи CSV</a>
+    </span>
   </footer>
 </body>
 </html>

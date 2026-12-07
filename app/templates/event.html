@@ -9,6 +9,11 @@
     <span class="badge kind-{{ event.kind }}">{{ kind_label(event.kind) }}</span>
     {% if event.hazard_class %}
     <span class="badge class-{{ event.hazard_class }}">{{ class_label(event.hazard_class) }}</span>
+    {% else %}
+    <span class="badge class-other">Без класса</span>
+    {% endif %}
+    {% if event.official_confirmed %}
+    <span class="badge badge-official">официально</span>
     {% endif %}
     {% if event.needs_review %}
     <span class="badge badge-review">ревью</span>
@@ -25,15 +30,107 @@
   </div>
 </header>
 
-{% if event.severity %}
-<section class="panel">
-  <h2>Последствия</h2>
-  <p class="severity">{{ severity_summary(event.severity) }}</p>
-</section>
-{% endif %}
+<div class="grid-2 detail-grid">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Что произошло</h2>
+        <p class="panel-note">Первая публикация и признаки, по которым построено событие.</p>
+      </div>
+    </div>
+
+    {% if primary %}
+    <p class="event-quote">{{ primary.article.title }}</p>
+    {% if primary.article.lead %}
+    <p class="lead">{{ primary.article.lead }}</p>
+    {% endif %}
+    {% endif %}
+
+    {% if event.severity %}
+    <div class="metric-line">
+      <span class="metric-label">Последствия</span>
+      <span class="severity">{{ severity_summary(event.severity) }}</span>
+    </div>
+    {% endif %}
+
+    <dl class="explain compact-explain">
+      <dt>Тип</dt>
+      <dd>{{ kind_label(event.kind) }}{% if event.other_reason %} · {{ other_reason_label(event.other_reason) }}{% endif %}</dd>
+      <dt>Класс</dt>
+      <dd>{{ class_label(event.hazard_class) }}</dd>
+      <dt>Гео</dt>
+      <dd>{{ geo_label(event.geo) or "не определено" }}</dd>
+      <dt>Публикаций в центроиде</dt>
+      <dd>{{ event.centroid_n }}</dd>
+    </dl>
+
+    {% if reasons %}
+    <div class="diagnostics">
+      <span class="metric-label">Признаки анализа</span>
+      <div class="chips">
+        {% for reason in reasons %}
+        <span class="chip">{{ reason }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Источники и проверка</h2>
+        <p class="panel-note">Кто опубликовал и что можно исправить вручную.</p>
+      </div>
+    </div>
+
+    <div class="source-chips">
+      {% for name, count in sources %}
+      <span class="source-chip">{{ name }} <b>{{ count }}</b></span>
+      {% else %}
+      <span class="muted">Источники не указаны.</span>
+      {% endfor %}
+    </div>
+
+    <div class="rank-box">
+      <div>
+        <span class="rank-value">{{ "%.0f"|format(event.credibility * 100) }}%</span>
+        <span class="rank-label">доверие</span>
+      </div>
+      <div>
+        <span class="rank-value">{{ "%.2f"|format(event.resonance) }}</span>
+        <span class="rank-label">резонанс</span>
+      </div>
+      <div>
+        <span class="rank-value">{{ event.confirmation_count }}</span>
+        <span class="rank-label">организаций</span>
+      </div>
+    </div>
+
+    <form class="review-form" method="post" action="/events/{{ event.id }}/review">
+      <label for="hazard_class">Класс опасного явления</label>
+      <select id="hazard_class" name="hazard_class" aria-label="Класс опасного явления">
+        {% for value, label in class_options %}
+        <option value="{{ value }}" {% if event.hazard_class and event.hazard_class.value == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <div class="form-actions">
+        <button type="submit" name="action" value="save">Сохранить класс</button>
+        {% if event.needs_review %}
+        <button type="submit" name="action" value="approve" class="button-secondary">Проверено</button>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+</div>
 
 <section class="panel">
-  <h2>Публикации</h2>
+  <div class="panel-head">
+    <div>
+      <h2>Публикации</h2>
+      <p class="panel-note">Роль принадлежит связи «статья — событие», поэтому у одного события могут быть разные роли.</p>
+    </div>
+  </div>
   <div class="mentions">
     {% for item in mentions %}
     <article class="mention">
@@ -41,6 +138,9 @@
         <span class="badge role-{{ item.mention.role }}">{{ role_label(item.mention.role) }}</span>
         <span class="source">{{ item.article.source or "источник неизвестен" }}</span>
         <time>{{ format_dt(item.article.published_at) }}</time>
+        {% if item.article.analysis and item.article.analysis.get("score") is not none %}
+        <span class="mention-score">score {{ item.article.analysis.get("score") }}</span>
+        {% endif %}
       </div>
       <h3>
         <a href="{{ item.article.url }}" target="_blank" rel="noopener">{{ item.article.title }}</a>
@@ -48,14 +148,21 @@
       {% if item.article.lead %}
       <p class="lead">{{ item.article.lead }}</p>
       {% endif %}
+      {% set item_reasons = item.article.analysis.get("reasons", []) if item.article.analysis else [] %}
+      {% if item_reasons %}
+      <details class="mention-why">
+        <summary>Почему статья здесь</summary>
+        <div class="chips">
+          {% for reason in item_reasons %}
+          <span class="chip">{{ reason }}</span>
+          {% endfor %}
+        </div>
+      </details>
+      {% endif %}
     </article>
+    {% else %}
+    <p class="empty">Публикаций нет.</p>
     {% endfor %}
   </div>
 </section>
-
-{% if event.needs_review %}
-<form method="post" action="/events/{{ event.id }}/review">
-  <button type="submit">Отметить проверенным</button>
-</form>
-{% endif %}
 {% endblock %}

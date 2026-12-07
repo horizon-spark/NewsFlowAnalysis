@@ -7,7 +7,15 @@
     <h1>Очередь ревью</h1>
     <p>События, где класс, гео или уверенность требуют проверки.</p>
   </div>
+  <div class="head-actions">
+    <a class="button-link secondary" href="/overview">Обзор пайплайна</a>
+  </div>
 </section>
+
+<div class="review-intro">
+  <strong>{{ cards|length }}</strong> событий ждут решения. Изменение класса сохраняется сразу;
+  кнопка «Проверено» убирает событие из очереди.
+</div>
 
 <div class="event-list">
   {% for card in cards %}
@@ -17,6 +25,11 @@
         <span class="badge kind-{{ card.event.kind }}">{{ kind_label(card.event.kind) }}</span>
         {% if card.event.hazard_class %}
         <span class="badge class-{{ card.event.hazard_class }}">{{ class_label(card.event.hazard_class) }}</span>
+        {% else %}
+        <span class="badge class-other">Без класса</span>
+        {% endif %}
+        {% if card.event.other_reason %}
+        <span class="badge badge-muted">{{ other_reason_label(card.event.other_reason) }}</span>
         {% endif %}
       </div>
       <time class="event-date">{{ format_dt(card.event.occurred_at) }}</time>
@@ -24,14 +37,26 @@
 
     <h2><a href="/events/{{ card.event.id }}">{{ card.event.title or "Без заголовка" }}</a></h2>
 
+    {% if card.lead %}
+    <p class="card-lead">{{ card.lead|truncate(260, true, "…") }}</p>
+    {% endif %}
+
     <div class="event-meta">
       <span>{{ geo_label(card.event.geo) or "гео не определено" }}</span>
       <span>{{ card.mention_count }} публ.</span>
       <span>{{ card.source_count }} ист.</span>
+      <span>доверие {{ "%.0f"|format(card.event.credibility * 100) }}%</span>
     </div>
 
-    <form method="post" action="/events/{{ card.event.id }}/review">
-      <button type="submit">Проверено</button>
+    <form class="review-form inline-review" method="post" action="/events/{{ card.event.id }}/review">
+      <label for="class-{{ card.event.id }}">Класс</label>
+      <select id="class-{{ card.event.id }}" name="hazard_class" aria-label="Класс опасного явления">
+        {% for value, label in class_options %}
+        <option value="{{ value }}" {% if card.event.hazard_class and card.event.hazard_class.value == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" name="action" value="save" class="button-secondary">Сохранить</button>
+      <button type="submit" name="action" value="approve">Проверено</button>
     </form>
   </article>
   {% else %}

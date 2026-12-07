@@ -1,9 +1,11 @@
 # Handoff: NewsFlow Analyzer
 
-**Дата:** 05.12.2026  
-**Статус:** прототип v0 работает; данные в локальной БД; UI-сервер остановлен.  
+**Дата:** 07.12.2026  
+**Статус:** первое приближение доработано: пайплайн + визуализация результата;
+данные в локальной БД; UI-сервер запускается локально.  
 **Репозиторий:** `/home/horizon-spark/GitHub/NewsFlowAnalyzer`  
-**Ветка:** `main`, последний коммит перед подготовкой handoff — `8b6fc7f`.
+**Ветка:** `main`, последний коммит — `Add pipeline overview, review edits, and CSV
+export`; доработка визуализации закоммичена.
 
 ## 1. Что это
 
@@ -14,7 +16,7 @@
 Домен: пожары, геологические, гидрологические, метеорологические,
 техногенные и химические/нефтяные инциденты. Система собирает RSS, отсекает
 нерелевантное, определяет роль публикации и класс опасного явления, объединяет
-публикации об одном событии и показывает результат в минимальном UI.
+публикации об одном событии и показывает результат в визуальном интерфейсе.
 
 Ключевая идея диплома: **роль публикации принадлежит связи статья–событие**, а не
 статье; резонанс события считается только по primary/update-связям и отделён от
@@ -29,10 +31,10 @@
 | PostgreSQL | 16 + pgvector, Docker-контейнер `newsflow-db`, healthy, порт **5433** |
 | Миграции | `0001`, `0002`, `0003` (`alembic current` → `0003`) |
 | Данные | **382 статьи**, 31 релевантная, **19 событий**, 27 связей |
-| Тесты | **61 passed** (`uv run --extra ml pytest`) |
+| Тесты | **66 passed** (`uv run --extra ml pytest`) |
 | ML-extra | установлен: `torch 2.15.0+cpu`, `sentence-transformers 6.3.0` |
 | Модель | `paraphrase-multilingual-MiniLM-L12-v2`, 384d, закеширована в `~/.cache/huggingface` |
-| UI-сервер | не запущен; запускается командой из раздела 3 |
+| UI-сервер | запускается командой из раздела 3; страницы: обзор, события, ревью, статьи |
 | Git | рабочее дерево чистое |
 
 Данные БД и `.env` в git **не входят**. На новой машине проект стартует с пустой
@@ -81,8 +83,11 @@ docker compose up -d --wait db
 | Guard-кластеризация и события | `app/pipeline/clustering.py` | v0 |
 | Агрегаты `kind/credibility/resonance` | `app/pipeline/aggregation.py` | v0 |
 | CLI пайплайна | `app/pipeline/__main__.py`, `run.py` | готово |
-| UI: события, карточка, ревью, статьи | `app/main.py`, `app/templates`, `app/static` | готово |
-| Тесты | `tests` | 61 passed |
+| Агрегаты для обзора | `app/analytics.py` | готово |
+| UI: обзор, события, карточка, ревью, статьи | `app/main.py`, `app/templates`, `app/static` | готово |
+| CSV-экспорт событий и статей | `app/main.py` | готово |
+| Ручная правка класса в ревью | `app/main.py`, `review.html`, `event.html` | v1 |
+| Тесты | `tests` | 66 passed |
 
 Текущий демо-результат: **2 кластера предупреждений по 5 публикаций** (дневные
 прогнозы МЧС и сводки «На контроле») + 17 инцидентов/`other`. Инциденты в пуле
@@ -165,8 +170,9 @@ RSS → articles (SimHash-дедуп)
 8. **Глава 1**: 1.1 уже есть (`docs/referat_1_1_predmetnaya_oblast.md`);
    написать 1.2 (методы и системы), 1.3 (постановка задачи и требования),
    1.4 (выводы). Использовать числа прототипа.
-9. **Отчёт по практике**: описать pipeline v0, скриншоты UI, результаты прогона
-   и ограничения.
+9. **Отчёт по практике**: вынесен из репозитория в
+   `/home/horizon-spark/OpenCodeFolder/CourseWork/PracticeReport/`; при изменениях
+   обновлять там цифры и скриншоты.
 
 ## 9. План разметки
 
@@ -238,17 +244,21 @@ uv run ruff format .
 
 ```
 app/main.py            FastAPI + Jinja2
+app/analytics.py       агрегаты для обзора пайплайна
 app/models/            Event, Article, ArticleMention, enum'ы
 app/ingest/            RSS, нормализация, SimHash, запись
 app/pipeline/          анализ, гео, severity, эмбеддинги, кластеризация
-app/templates/         base, index, event, review, articles
+app/templates/         base, overview, index, event, review, articles
 app/static/style.css   CSS
 migrations/            0001–0003
-tests/                 61 тест
+tests/                 66 тестов
 docs/pipeline.md       контракт pipeline v0
 docs/referat_1_1...md  черновик главы 1.1
 README.md              установка на другой машине
 ```
+
+Отчёт по практике и скриншоты лежат вне репозитория:
+`/home/horizon-spark/OpenCodeFolder/CourseWork/PracticeReport/`.
 
 ## 13. Последние коммиты
 

@@ -7,6 +7,10 @@
     <h1>Статьи</h1>
     <p>Диагностика пайплайна: что отсеклось, что прошло и почему.</p>
   </div>
+  <div class="head-actions">
+    <a class="button-link" href="/export/articles.csv?{{ export_query }}">Экспорт выборки</a>
+    <a class="button-link secondary" href="/overview">Обзор пайплайна</a>
+  </div>
 </section>
 
 <form class="filters" method="get" action="/articles">
@@ -14,11 +18,39 @@
     <option value="all" {% if relevant == "all" %}selected{% endif %}>Все</option>
     <option value="yes" {% if relevant == "yes" %}selected{% endif %}>Релевантные</option>
     <option value="no" {% if relevant == "no" %}selected{% endif %}>Нерелевантные</option>
+    <option value="new" {% if relevant == "new" %}selected{% endif %}>Не обработанные</option>
   </select>
+
+  <select name="role" aria-label="Роль">
+    <option value="">Все роли</option>
+    {% for value, label in role_options %}
+    <option value="{{ value }}" {% if role == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+
+  <select name="hazard_class" aria-label="Класс">
+    <option value="">Все классы</option>
+    {% for value, label in class_options %}
+    <option value="{{ value }}" {% if hazard_class == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+
+  <select name="source" aria-label="Источник">
+    <option value="">Все источники</option>
+    {% for item in sources %}
+    <option value="{{ item }}" {% if source == item %}selected{% endif %}>{{ item }}</option>
+    {% endfor %}
+  </select>
+
   <input type="search" name="q" value="{{ q }}" placeholder="Поиск по заголовку">
   <button type="submit">Фильтр</button>
   <a class="reset" href="/articles">Сбросить</a>
 </form>
+
+<div class="list-summary">
+  <span>Найдено: <strong>{{ total }}</strong> · страница {{ page }} из {{ pages }}</span>
+  <span class="muted">по {{ page_size }} на страницу</span>
+</div>
 
 <div class="table-wrap">
   <table class="articles">
@@ -29,15 +61,22 @@
         <th>Заголовок</th>
         <th>Релевантность</th>
         <th>Класс / роль</th>
+        <th>Событие</th>
         <th>Причины</th>
       </tr>
     </thead>
     <tbody>
-      {% for article in articles %}
+      {% for row in articles %}
+      {% set article = row.article %}
       <tr>
-        <td>{{ format_dt(article.published_at) }}</td>
+        <td class="nowrap">{{ format_dt(article.published_at) }}</td>
         <td>{{ article.source or "—" }}</td>
-        <td><a href="{{ article.url }}" target="_blank" rel="noopener">{{ article.title }}</a></td>
+        <td>
+          <a href="{{ article.url }}" target="_blank" rel="noopener">{{ article.title }}</a>
+          {% if article.lead %}
+          <div class="table-lead">{{ article.lead|truncate(160, true, "…") }}</div>
+          {% endif %}
+        </td>
         <td>
           {% if article.is_relevant is none %}
           <span class="badge">не обработана</span>
@@ -47,19 +86,55 @@
           <span class="badge badge-muted">нет</span>
           {% endif %}
         </td>
-        <td>
+        <td class="nowrap">
           {{ class_label(article.predicted_class) if article.predicted_class else "—" }}
-          /
+          <span class="muted">/</span>
           {{ role_label(article.predicted_role) if article.predicted_role else "—" }}
+          {% if article.analysis and article.analysis.get("score") is not none %}
+          <div class="muted">score {{ article.analysis.get("score") }}</div>
+          {% endif %}
         </td>
-        <td class="reasons">{{ article.analysis.get("reasons", [])|join(", ") if article.analysis else "—" }}</td>
+        <td>
+          {% if row.event_id %}
+          <a href="/events/{{ row.event_id }}">{{ row.event_title or ("Событие #" ~ row.event_id) }}</a>
+          {% else %}
+          <span class="muted">—</span>
+          {% endif %}
+        </td>
+        <td class="reasons">
+          {% if article.analysis and article.analysis.get("reasons") %}
+          <div class="chips">
+            {% for reason in article.analysis.get("reasons", []) %}
+            <span class="chip">{{ reason }}</span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <span class="muted">—</span>
+          {% endif %}
+        </td>
       </tr>
       {% else %}
       <tr>
-        <td colspan="6" class="empty">Статей нет.</td>
+        <td colspan="7" class="empty">Статей нет.</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+
+{% if pages > 1 %}
+<nav class="pager" aria-label="Страницы">
+  {% if page > 1 %}
+  <a href="{{ request.url.include_query_params(page=page-1) }}">← Назад</a>
+  {% else %}
+  <span class="disabled">← Назад</span>
+  {% endif %}
+  <span>Страница {{ page }} из {{ pages }}</span>
+  {% if page < pages %}
+  <a href="{{ request.url.include_query_params(page=page+1) }}">Вперёд →</a>
+  {% else %}
+  <span class="disabled">Вперёд →</span>
+  {% endif %}
+</nav>
+{% endif %}
 {% endblock %}
