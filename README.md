@@ -62,9 +62,9 @@ docker compose up -d --wait db
 # Базовые зависимости + ML для пайплайна и автосбора
 uv sync --extra ml
 
-uv run alembic upgrade head
+uv run --extra ml alembic upgrade head
 
-uv run python -m app.ingest --all --limit 50
+uv run --extra ml python -m app.ingest --all --limit 50
 uv run --extra ml python -m app.pipeline --reset
 
 uv run --extra ml uvicorn app.main:app --host 127.0.0.1 --port 8000
@@ -213,9 +213,9 @@ uv python install 3.12
 ### 4. Миграции
 
 ```bash
-uv run alembic upgrade head
-uv run alembic current
-uv run alembic check
+uv run --extra ml alembic upgrade head
+uv run --extra ml alembic current
+uv run --extra ml alembic check
 ```
 
 Миграции:
@@ -230,20 +230,20 @@ uv run alembic check
 Проверить, что модели и миграции не разъехались:
 
 ```bash
-uv run alembic check   # ожидается "No new upgrade operations detected"
+uv run --extra ml alembic check   # ожидается "No new upgrade operations detected"
 ```
 
 Откатить всё (уничтожит данные):
 
 ```bash
-uv run alembic downgrade base
+uv run --extra ml alembic downgrade base
 ```
 
 ### 5. Ingest
 
 ```bash
-uv run python -m app.ingest --all --limit 50
-uv run python -m app.ingest --feed tass --limit 20
+uv run --extra ml python -m app.ingest --all --limit 50
+uv run --extra ml python -m app.ingest --feed tass --limit 20
 ```
 
 Фиды:
@@ -438,7 +438,7 @@ uv run alembic upgrade head
 Сначала ingest, затем pipeline. Проверьте:
 
 ```bash
-uv run python -m app.ingest --all --limit 20
+uv run --extra ml python -m app.ingest --all --limit 20
 uv run --extra ml python -m app.pipeline
 ```
 
