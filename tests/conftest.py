@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import os
 import uuid
 from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import Connection, Engine, create_engine, text
+
+# В тестах не запускаем фоновый планировщик: он работал бы с public-схемой.
+os.environ["SCHEDULER_ENABLED"] = "false"
 
 from app.config import settings
 from app.models import Base

@@ -1,25 +1,52 @@
 from __future__ import annotations
 
+import asyncio
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
 
 from app.analytics import flow_data, source_health_list
+from app.collection import (
+    collection_is_running,
+    load_settings,
+    next_run_at,
+    run_collection_once,
+    selected_feed_names,
+)
+from app.config import settings as app_settings
 from app.db import get_session
+from app.ingest.feeds import FEEDS
 from app.models import Article, ArticleMention, ArticleRole, Event, EventKind, HazardClass
 from app.pipeline.geo import geo_label
+from app.scheduler import scheduler_loop
 
 BASE_DIR = Path(__file__).resolve().parent
 
-app = FastAPI(title="NewsFlow Analyzer", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    stop_event = asyncio.Event()
+    task: asyncio.Task | None = None
+    if app_settings.scheduler_enabled:
+        task = asyncio.create_task(scheduler_loop(stop_event))
+    try:
+        yield
+    finally:
+        if task is not None:
+            stop_event.set()
+            await task
+
+
+app = FastAPI(title="NewsFlow Analyzer", version="0.1.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -57,6 +84,13 @@ SORT_LABELS = {
     "date": "По дате",
     "credibility": "По доверию",
     "mentions": "По числу публикаций",
+}
+COLLECTION_STATUS_LABELS = {
+    "success": "Успешно",
+    "partial": "Частично",
+    "error": "Ошибка",
+    "running": "Выполняется",
+    "busy": "Уже выполняется",
 }
 ARTICLE_PAGE_SIZE = 40
 SOURCE_ARTICLE_LIMIT = 30
@@ -303,6 +337,78 @@ def flow_page(
 ) -> HTMLResponse:
     context = flow_data(session)
     return templates.TemplateResponse(request=request, name="flow.html", context=context)
+
+
+@app.get("/collection", response_class=HTMLResponse)
+def collection_page(
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    saved: str | None = None,
+    started: str | None = None,
+    error: str | None = None,
+) -> HTMLResponse:
+    collection = load_settings(session)
+    scheduled = next_run_at(collection)
+    if scheduled is not None and scheduled <= datetime.now(UTC):
+        next_run_text = "при следующей проверке"
+    else:
+        next_run_text = format_dt(scheduled)
+
+    context = {
+        "collection": collection,
+        "feeds": FEEDS,
+        "selected_feeds": selected_feed_names(collection),
+        "next_run_text": next_run_text,
+        "running": collection_is_running(),
+        "scheduler_enabled": app_settings.scheduler_enabled,
+        "status_label": COLLECTION_STATUS_LABELS.get(
+            collection.last_status or "", "Ещё не запускался"
+        ),
+        "saved": saved,
+        "started": started,
+        "error": error,
+    }
+    return templates.TemplateResponse(request=request, name="collection.html", context=context)
+
+
+@app.post("/collection")
+async def save_collection_settings(
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+) -> RedirectResponse:
+    form = await request.form()
+    try:
+        interval_minutes = int(str(form.get("interval_minutes", "60")))
+        per_feed_limit = int(str(form.get("per_feed_limit", "50")))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Интервал и лимит должны быть числами") from exc
+
+    if not 1 <= interval_minutes <= 1440:
+        raise HTTPException(status_code=400, detail="Интервал должен быть от 1 до 1440 минут")
+    if not 1 <= per_feed_limit <= 200:
+        raise HTTPException(status_code=400, detail="Лимит должен быть от 1 до 200 статей")
+
+    known_feeds = {feed.name for feed in FEEDS}
+    selected = [name for name in form.getlist("feed") if name in known_feeds]
+    if not selected:
+        raise HTTPException(status_code=400, detail="Выберите хотя бы один источник")
+
+    collection = load_settings(session)
+    collection.enabled = form.get("enabled") == "on"
+    collection.interval_minutes = interval_minutes
+    collection.per_feed_limit = per_feed_limit
+    collection.run_pipeline = form.get("run_pipeline") == "on"
+    collection.feed_names = [] if set(selected) == known_feeds else selected
+    session.commit()
+    return RedirectResponse(url="/collection?saved=1", status_code=303)
+
+
+@app.post("/collection/run")
+def run_collection_now(background_tasks: BackgroundTasks) -> RedirectResponse:
+    if collection_is_running():
+        return RedirectResponse(url="/collection?error=Сбор уже выполняется", status_code=303)
+    background_tasks.add_task(run_collection_once, trigger="manual")
+    return RedirectResponse(url="/collection?started=1", status_code=303)
 
 
 @app.get("/", response_class=HTMLResponse)

@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Автосбор — NewsFlow Analyzer{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Автоматический сбор</h1>
+    <p>Периодическая загрузка RSS и запуск пайплайна, пока работает UI-сервер.</p>
+  </div>
+  <div class="head-actions">
+    <form method="post" action="/collection/run">
+      <button type="submit" {% if running %}disabled{% endif %}>
+        {% if running %}Сбор выполняется…{% else %}Запустить сейчас{% endif %}
+      </button>
+    </form>
+  </div>
+</section>
+
+{% if saved %}
+<div class="notice success">Настройки сохранены.</div>
+{% endif %}
+{% if started %}
+<div class="notice success">Запуск поставлен в очередь. Обновите страницу через некоторое время, чтобы увидеть результат.</div>
+{% endif %}
+{% if error %}
+<div class="notice error">{{ error }}</div>
+{% endif %}
+{% if not scheduler_enabled %}
+<div class="notice error">
+  Планировщик отключён в конфигурации сервера: автоматический запуск не выполняется,
+  но кнопка «Запустить сейчас» работает.
+</div>
+{% endif %}
+
+<div class="grid-2 collection-grid">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Статус</h2>
+        <p class="panel-note">Последний запуск и следующий плановый запуск.</p>
+      </div>
+      <span class="badge status-pill status-{{ collection.last_status or 'never' }}">{{ status_label }}</span>
+    </div>
+
+    <dl class="explain collection-status">
+      <dt>Автосбор</dt>
+      <dd>{% if collection.enabled %}включён{% else %}выключен{% endif %}</dd>
+      <dt>Интервал</dt>
+      <dd>каждые {{ collection.interval_minutes }} мин.</dd>
+      <dt>Следующий запуск</dt>
+      <dd>{{ next_run_text }}</dd>
+      <dt>Последний запуск</dt>
+      <dd>{{ format_dt(collection.last_run_at) }}</dd>
+      <dt>Последний результат</dt>
+      <dd>
+        {{ status_label }}
+        {% if collection.last_message %}· {{ collection.last_message }}{% endif %}
+      </dd>
+      {% if collection.last_finished_at %}
+      <dt>Завершён</dt>
+      <dd>{{ format_dt(collection.last_finished_at) }}</dd>
+      {% endif %}
+    </dl>
+
+    <div class="rank-box collection-result">
+      <div>
+        <span class="rank-value">{{ collection.last_inserted }}</span>
+        <span class="rank-label">новых статей</span>
+      </div>
+      <div>
+        <span class="rank-value">{{ collection.last_events }}</span>
+        <span class="rank-label">новых событий</span>
+      </div>
+      <div>
+        <span class="rank-value">{{ collection.per_feed_limit }}</span>
+        <span class="rank-label">лимит на фид</span>
+      </div>
+    </div>
+
+    <p class="panel-note">
+      Планировщик проверяет расписание каждые 15 секунд. Автосбор работает только
+      в одном запущенном экземпляре приложения.
+    </p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Настройки</h2>
+        <p class="panel-note">Общий интервал для выбранных источников.</p>
+      </div>
+    </div>
+
+    <form class="settings-form" method="post" action="/collection">
+      <label class="checkbox settings-toggle">
+        <input type="checkbox" name="enabled" value="on" {% if collection.enabled %}checked{% endif %}>
+        Автосбор включён
+      </label>
+
+      <div class="form-grid">
+        <label>
+          Интервал, минут
+          <input type="number" name="interval_minutes" min="1" max="1440" value="{{ collection.interval_minutes }}" required>
+        </label>
+        <label>
+          Лимит статей на фид
+          <input type="number" name="per_feed_limit" min="1" max="200" value="{{ collection.per_feed_limit }}" required>
+        </label>
+      </div>
+
+      <label class="checkbox">
+        <input type="checkbox" name="run_pipeline" value="on" {% if collection.run_pipeline %}checked{% endif %}>
+        Запускать пайплайн после загрузки
+      </label>
+
+      <fieldset class="feed-list">
+        <legend>Источники</legend>
+        {% for feed in feeds %}
+        <label class="feed-option">
+          <input type="checkbox" name="feed" value="{{ feed.name }}" {% if feed.name in selected_feeds %}checked{% endif %}>
+          <span>
+            <strong>{{ feed.source }}</strong>
+            <small>{{ feed.name }}{% if feed.is_official %} · официальный{% endif %}</small>
+          </span>
+        </label>
+        {% endfor %}
+      </fieldset>
+
+      <button type="submit">Сохранить настройки</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

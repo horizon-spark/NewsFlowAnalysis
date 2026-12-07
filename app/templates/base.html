@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}NewsFlow Analyzer{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261207c">
+  <link rel="stylesheet" href="/static/style.css?v=20261207e">
 </head>
 <body>
   <header class="topbar">
@@ -15,6 +15,7 @@
         <a href="/" {% if request.url.path == "/" %}class="active"{% endif %}>События</a>
         <a href="/sources" {% if request.url.path.startswith("/sources") %}class="active"{% endif %}>Источники</a>
         <a href="/articles" {% if request.url.path == "/articles" %}class="active"{% endif %}>Все статьи</a>
+        <a href="/collection" {% if request.url.path == "/collection" %}class="active"{% endif %}>Автосбор</a>
       </nav>
     </div>
   </header>

@@ -64,7 +64,8 @@ a:hover {
 
 .nav {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 14px 18px;
 }
 
 .nav a {
@@ -1404,4 +1405,116 @@ code {
   margin: -6px 0 14px;
   color: var(--muted);
   font-size: 13px;
+}
+
+/* --- automatic collection settings ------------------------------------- */
+
+.notice.success {
+  border-left-color: #12b76a;
+  background: #ecfdf3;
+  color: #067647;
+}
+
+.notice.error {
+  border-left-color: #f04438;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.collection-grid {
+  align-items: start;
+}
+
+.status-pill.status-success { background: #dcfae6; color: #067647; }
+.status-pill.status-partial { background: #fef0c7; color: #b54708; }
+.status-pill.status-error { background: #fee4e2; color: #b42318; }
+.status-pill.status-running { background: #e0ecff; color: #1d4ed8; }
+.status-pill.status-never { background: #eef2f6; color: #475467; }
+
+.collection-status {
+  margin-bottom: 16px;
+}
+
+.collection-result {
+  margin-bottom: 14px;
+}
+
+.settings-form {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-toggle {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.form-grid label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.form-grid input {
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--text);
+  background: #fff;
+}
+
+.feed-list {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.feed-list legend {
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.feed-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 14px;
+}
+
+.feed-option input {
+  margin-top: 3px;
+}
+
+.feed-option span {
+  display: grid;
+  gap: 1px;
+}
+
+.feed-option small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

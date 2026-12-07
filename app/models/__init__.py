@@ -1,5 +1,6 @@
 from app.models.article import Article
 from app.models.base import Base
+from app.models.collection import CollectionSettings
 from app.models.enums import (
     ArticleRole,
     EventCause,
@@ -17,6 +18,7 @@ __all__ = [
     "ArticleMention",
     "ArticleRole",
     "Base",
+    "CollectionSettings",
     "Event",
     "EventCause",
     "EventKind",
