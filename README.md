@@ -1,12 +1,11 @@
 # NewsFlow Analyzer
 
-веб-приложение для семантического анализа русскоязычных новостных потоков
+Веб-приложение для семантического анализа русскоязычных новостных потоков
 об опасных явлениях. Прототип v0: RSS → фильтр релевантности → эмбеддинги →
 кластеризация публикаций в события → визуализация результата.
 
 > Текущее состояние, ключевые решения и следующие шаги — в `HANDOFF.md`.
-> Отчёт по практике хранится вне репозитория:
-> `/home/horizon-spark/OpenCodeFolder/CourseWork/PracticeReport/practice_report.md`.
+> Отчёт по практике в репозиторий не входит.
 
 ## Что уже работает
 
@@ -15,11 +14,13 @@
 - эмбеддинги `paraphrase-multilingual-MiniLM-L12-v2` (384d, L2);
 - guard-кластеризация: класс + гео + окно дат + косинус;
 - события, связи статья–событие, `credibility`, `resonance`, `needs_review`;
-- UI на Jinja2: обзор пайплайна, список событий, карточка, очередь ревью,
-  диагностика статей;
-- воронка обработки, распределения по классам/ролям/источникам, поток по дням;
-- ручная правка класса в ревью и CSV-экспорт событий/статей;
-- 66 тестов, миграции Alembic, спецификация `docs/pipeline.md`.
+- страница «Поток данных»: воронка обработки и активность по дням;
+- события и карточка события;
+- источники: здоровье фидов, статьи и связанные события;
+- страница «Все статьи»: диагностика релевантности, роли и класса;
+- настраиваемая пагинация на событиях и статьях;
+- автоматический сбор RSS по расписанию с запуском пайплайна;
+- 71 тест, миграции Alembic `0001–0004`, спецификация `docs/pipeline.md`.
 
 ## Требования
 
@@ -29,7 +30,8 @@
 - Docker + Docker Compose v2 (рекомендуемый путь для PostgreSQL);
 - Git;
 - ~5 ГБ свободного места (torch CPU + модель эмбеддингов + БД);
-- 8 ГБ RAM минимум, 16 ГБ комфортно.
+- 8 ГБ RAM минимум, 16 ГБ комфортно;
+- доступ в интернет для RSS-фидов, Docker Hub и Hugging Face.
 
 Проверка:
 
@@ -57,21 +59,39 @@ cp .env.example .env
 
 docker compose up -d --wait db
 
-uv sync
+# Базовые зависимости + ML для пайплайна и автосбора
+uv sync --extra ml
+
 uv run alembic upgrade head
 
 uv run python -m app.ingest --all --limit 50
-uv sync --extra ml
 uv run --extra ml python -m app.pipeline --reset
 
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+uv run --extra ml uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Открыть `http://127.0.0.1:8000`.
 
+Проверка живости:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
 Если папка скопирована без git, команда `git clone` не нужна — просто перейдите
 в каталог проекта. База и события в git не входят: на новой машине проект
 стартует с пустой БД.
+
+Если нужен только UI без пайплайна и автосбора:
+
+```bash
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+В этом режиме ingest и пайплайн запускаются вручную, а шаг пайплайна в
+автосборе завершится ошибкой без ML-extra.
 
 ## Подробно
 
@@ -81,12 +101,13 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 cp .env.example .env
 ```
 
-Содержимое `.env`:
+Содержимое `.env.example`:
 
 ```dotenv
 DATABASE_URL=postgresql+psycopg://newsflow:newsflow@localhost:5433/newsflow
 EMBEDDING_MODEL=paraphrase-multilingual-MiniLM-L12-v2
 EMBEDDING_DIM=384
+SCHEDULER_ENABLED=true
 ```
 
 - PostgreSQL в `docker-compose.yml` проброшен на **5433**, чтобы не конфликтовать
@@ -94,6 +115,8 @@ EMBEDDING_DIM=384
 - Если 5433 занят, поменяйте порт в `docker-compose.yml` и в `DATABASE_URL`.
 - `.env` не коммитится; `.env.example` — шаблон.
 - Логин/пароль `newsflow/newsflow` — только для локальной разработки.
+- `SCHEDULER_ENABLED=false` полностью отключает встроенный планировщик
+  автосбора. Ручной запуск со страницы «Автосбор» при этом остаётся доступен.
 
 ### 2. PostgreSQL + pgvector
 
@@ -165,11 +188,14 @@ sudo -u postgres psql -d newsflow -c "CREATE EXTENSION IF NOT EXISTS vector;"
 
 ### 3. Python-зависимости
 
+Полный набор для ingest, пайплайна, тестов и автосбора:
+
 ```bash
-uv sync
+uv sync --extra ml
 ```
 
-Это базовый набор: FastAPI, SQLAlchemy, Alembic, psycopg, ingest, тесты, ruff.
+Это базовые зависимости (FastAPI, SQLAlchemy, Alembic, psycopg, ingest,
+pytest, ruff) плюс `torch` и `sentence-transformers` для эмбеддингов.
 Виртуальное окружение создаётся в `.venv`, версия Python берётся из
 `.python-version` (3.12). Если интерпретатора нет:
 
@@ -177,18 +203,12 @@ uv sync
 uv python install 3.12
 ```
 
-Для пайплайна нужны эмбеддинги (torch + sentence-transformers):
-
-```bash
-uv sync --extra ml
-```
-
 `torch` ставится из CPU-индекса PyTorch (без CUDA), это настроено в
 `pyproject.toml`; GPU не требуется.
 
 > Важно: `uv sync` **без** `--extra ml` удаляет torch и sentence-transformers.
-> Перед запуском пайплайна ставьте extra снова. Надёжнее запускать пайплайн
-> через `uv run --extra ml ...`.
+> Для пайплайна и автосбора используйте `uv sync --extra ml` и запускайте
+> команды через `uv run --extra ml ...`.
 
 ### 4. Миграции
 
@@ -198,9 +218,14 @@ uv run alembic current
 uv run alembic check
 ```
 
+Миграции:
+
 - `0001` — схема, enum'ы, CHECK-инварианты, HNSW-индексы;
 - `0002` — `credibility`, `confirmation_count`, `official_confirmed`;
-- `0003` — диагностика статей (`processed_at`, `is_relevant`, `analysis`).
+- `0003` — диагностика статей (`processed_at`, `is_relevant`, `analysis`);
+- `0004` — настройки автоматического сбора (`collection_settings`).
+
+`alembic current` должен показывать `0004 (head)`.
 
 Проверить, что модели и миграции не разъехались:
 
@@ -241,7 +266,6 @@ psql "postgresql://newsflow:newsflow@localhost:5433/newsflow" \
 ### 6. Пайплайн
 
 ```bash
-uv sync --extra ml
 uv run --extra ml python -m app.pipeline --reset
 ```
 
@@ -259,42 +283,76 @@ HF_ENDPOINT=https://hf-mirror.com uv run --extra ml python -m app.pipeline --res
 Модель и её размерность (384) связаны со схемой БД. Смена модели на другую
 размерность требует миграции векторных колонок и переиндексации.
 
-Ожидаемый вывод (на текущем демо-пуле):
+Пример вывода (числа зависят от содержимого RSS):
 
-```
-Обработано 382: релевантных 31, нерелевантных 351;
-событий создано 19, привязано 8, без события 4
+```text
+Обработано N: релевантных R, нерелевантных I;
+событий создано C, привязано L, без события S
 ```
 
-### 7. UI
+### 7. Автоматический сбор
+
+Страница: `http://127.0.0.1:8000/collection`.
+
+На странице можно:
+
+- включить или отключить автосбор;
+- задать общий интервал в минутах;
+- выбрать источники;
+- задать лимит статей на фид;
+- включить запуск пайплайна после загрузки;
+- посмотреть статус последнего запуска;
+- запустить сбор вручную кнопкой «Запустить сейчас».
+
+Настройки хранятся в таблице `collection_settings`. Встроенный планировщик:
+
+- запускается вместе с UI-сервером;
+- проверяет расписание каждые 15 секунд;
+- выполняет выбранные фиды и, при необходимости, пайплайн;
+- не допускает одновременного ручного и автоматического запуска;
+- работает только пока запущен один экземпляр приложения.
+
+По умолчанию автосбор выключен. Для шага пайплайна нужен ML-extra, поэтому
+UI-сервер лучше запускать так:
 
 ```bash
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+uv run --extra ml uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+### 8. UI
+
+```bash
+uv run --extra ml uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Для доступа с другой машины:
 
 ```bash
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+uv run --extra ml uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 Страницы:
 
-- `/overview` — обзор пайплайна: воронка, классы, роли, источники, поток по дням;
-- `/` — события, фильтры по классу/типу, поиск, сортировка;
-- `/events/{id}` — карточка события, публикации, источники, правка класса;
-- `/review` — очередь `needs_review` с исправлением класса;
-- `/articles` — диагностика: релевантность, роль, класс, причины, пагинация;
-- `/export/events.csv`, `/export/articles.csv` — выгрузка для разметки/отчёта;
+- `/flow` — поток данных: воронка, обработанные статьи и созданные события
+  по дням, интервал 7/14/30/90 дней;
+- `/` — события: фильтры, сортировка, пагинация;
+- `/events/{id}` — карточка события и публикации;
+- `/sources` — здоровье источников;
+- `/sources/{source}` — статьи и события выбранного источника;
+- `/articles` — все статьи: диагностика, фильтры, пагинация;
+- `/collection` — настройки автоматического сбора;
 - `/health` — проверка живости;
 - `/docs` — OpenAPI (FastAPI).
 
+Пагинация на событиях и статьях настраивается через `per_page`:
+`10`, `20`, `50` или `100`. Фильтры и сортировка сохраняются в ссылках.
+
 Аутентификации нет: это локальный прототип, не выставляйте его в интернет.
 
-### 8. Тесты и линтер
+### 9. Тесты и линтер
 
 ```bash
-uv run pytest
+uv run --extra ml pytest
 uv run ruff check .
 uv run ruff format .
 ```
@@ -305,22 +363,22 @@ uv run ruff format .
 
 ## Структура
 
-```
+```text
 app/
   main.py            FastAPI + Jinja2-страницы
-  analytics.py       агрегаты для обзора пайплайна
+  analytics.py       агрегаты для «Потока данных» и источников
+  collection.py      ручной и автоматический сбор RSS + пайплайн
+  scheduler.py       фоновый планировщик автосбора
   config.py          настройки из .env
   db.py              engine и сессии
-  models/            Event, Article, ArticleMention, enum'ы
+  models/            Event, Article, ArticleMention, CollectionSettings
   ingest/            RSS, нормализация, SimHash, запись статей
   pipeline/          анализ, гео, severity, эмбеддинги, кластеризация
-  templates/         base, overview, index, event, review, articles
+  templates/         base, flow, index, event, sources, articles, collection
   static/style.css   CSS
-migrations/          Alembic (0001–0003)
-tests/               схема, анализ, кластеризация, web, export
-docs/
-  pipeline.md        контракт pipeline v0
-  referat_1_1_...md  черновик главы 1.1
+migrations/          Alembic (0001–0004)
+tests/               схема, анализ, кластеризация, web, автосбор
+docs/pipeline.md     контракт pipeline v0
 ```
 
 ## Диагностика
@@ -353,6 +411,13 @@ psql "postgresql://newsflow:newsflow@localhost:5433/newsflow" -c "select 1;"
 `pgvector/pgvector:pg16` либо `postgresql-16-pgvector` и
 `CREATE EXTENSION vector;`.
 
+**`relation "collection_settings" does not exist`**
+Не применены миграции. Выполните:
+
+```bash
+uv run alembic upgrade head
+```
+
 **`ModuleNotFoundError: sentence_transformers`**
 Не установлен extra: `uv sync --extra ml` (и запускайте через
 `uv run --extra ml ...`).
@@ -377,9 +442,25 @@ uv run python -m app.ingest --all --limit 20
 uv run --extra ml python -m app.pipeline
 ```
 
+**Автосбор не срабатывает**
+Проверьте, что:
+
+- автосбор включён на странице `/collection`;
+- `SCHEDULER_ENABLED` не равен `false`;
+- UI-сервер запущен и не остановлен;
+- запущен только один экземпляр приложения;
+- интервал уже истёк (планировщик проверяет расписание каждые 15 секунд).
+
+**Автосбор завершается ошибкой на шаге пайплайна**
+Запустите UI-сервер с ML-extra:
+
+```bash
+uv run --extra ml uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
 **Медленно на CPU**
-Это нормально для первого прогона: загрузка модели и батчи. 382 статьи
-обрабатываются меньше минуты после загрузки модели; инференс идёт на CPU.
+Это нормально для первого прогона: загрузка модели и батчи. После загрузки
+модели обработка идёт заметно быстрее; GPU не требуется.
 
 ## Ограничения прототипа
 
@@ -390,15 +471,19 @@ uv run --extra ml python -m app.pipeline
 - `credibility` и `resonance` — провизорные эвристики, веса не калиброваны.
 - K=1: одна статья — одна связь; M:N и K=5 — шаг развития.
 - МЧС федеральный и региональный считаются одной организацией.
+- `needs_review` сохраняется в БД, но отдельная очередь ревью в UI пока не выведена.
+- Автосбор работает внутри UI-процесса: нет внешнего cron, ретраев и backoff.
 - В текущем пуле мало многостатейных инцидентов; кластеризация демонстрируется
   на сериях предупреждений МЧС.
+- Аутентификации нет.
 
 ## Воспроизводимость
 
 - Python закреплён в `.python-version` (3.12);
 - зависимости — `uv.lock`;
-- схема — миграции Alembic;
+- схема — миграции Alembic, голова `0004`;
 - тексты статей хранятся в БД, эмбеддинги можно пересчитать;
+- настройки автосбора хранятся в БД;
 - версия анализа — `analysis_version = "pipeline-0.1"`.
 
 Данные БД и `.env` в репозиторий не входят.
