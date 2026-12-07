@@ -12,3 +12,42 @@
   </div>
 </dialog>
 {% endmacro %}
+
+{% macro pagination(request, page, pages, per_page, page_items, per_page_options) %}
+<div class="pagination-bar">
+  <div class="per-page">
+    <span>На странице:</span>
+    {% for size in per_page_options %}
+    <a href="{{ request.url.include_query_params(per_page=size, page=1) }}"
+       class="per-page-link {% if per_page == size %}active{% endif %}">{{ size }}</a>
+    {% endfor %}
+  </div>
+
+  {% if pages > 1 %}
+  <nav class="pager" aria-label="Страницы">
+    {% if page > 1 %}
+    <a href="{{ request.url.include_query_params(page=page-1, per_page=per_page) }}">← Назад</a>
+    {% else %}
+    <span class="disabled">← Назад</span>
+    {% endif %}
+
+    {% for item in page_items %}
+      {% if item is none %}
+      <span class="pager-ellipsis">…</span>
+      {% elif item == page %}
+      <span class="pager-current">{{ item }}</span>
+      {% else %}
+      <a href="{{ request.url.include_query_params(page=item, per_page=per_page) }}">{{ item }}</a>
+      {% endif %}
+    {% endfor %}
+
+    {% if page < pages %}
+    <a href="{{ request.url.include_query_params(page=page+1, per_page=per_page) }}">Вперёд →</a>
+    {% else %}
+    <span class="disabled">Вперёд →</span>
+    {% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endmacro %}
+

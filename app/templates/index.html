@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import help_dialog %}
+{% from "_macros.html" import help_dialog, pagination %}
 {% block title %}События — NewsFlow Analyzer{% endblock %}
 
 {% block content %}
@@ -48,7 +48,7 @@
 </details>
 
 <div class="list-summary">
-  <span>Найдено: <strong>{{ cards|length }}</strong></span>
+  <span>Найдено: <strong>{{ total }}</strong></span>
 </div>
 
 <div class="event-list">
@@ -91,4 +91,6 @@
   <p class="empty">Событий нет. Запустите <code>python -m app.pipeline</code>.</p>
   {% endfor %}
 </div>
+
+{{ pagination(request, page, pages, per_page, page_items, page_size_options) }}
 {% endblock %}

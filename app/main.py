@@ -92,8 +92,9 @@ COLLECTION_STATUS_LABELS = {
     "running": "Выполняется",
     "busy": "Уже выполняется",
 }
-ARTICLE_PAGE_SIZE = 40
 SOURCE_ARTICLE_LIMIT = 30
+DEFAULT_PAGE_SIZE = 20
+PAGE_SIZE_OPTIONS = (10, 20, 50, 100)
 
 
 def _enum_value(value) -> str | None:
@@ -166,6 +167,7 @@ templates.env.globals.update(
     kind_options=[(item.value, KIND_LABELS[item.value]) for item in EventKind],
     role_options=[(item.value, ROLE_LABELS[item.value]) for item in ArticleRole],
     sort_options=list(SORT_LABELS.items()),
+    page_size_options=list(PAGE_SIZE_OPTIONS),
 )
 
 
@@ -197,6 +199,43 @@ class EventRow:
     article_count: int
 
 
+def _page_items(page: int, pages: int, window: int = 2) -> list[int | None]:
+    if pages <= 1:
+        return [1]
+    visible = {1, pages}
+    visible.update(range(max(2, page - window), min(pages - 1, page + window) + 1))
+    items: list[int | None] = []
+    previous = 0
+    for number in sorted(visible):
+        if previous and number - previous > 1:
+            items.append(None)
+        items.append(number)
+        previous = number
+    return items
+
+
+def _event_conditions(
+    *,
+    hazard_class: str | None,
+    kind: str | None,
+    q: str | None,
+) -> list:
+    conditions = []
+    if hazard_class == "none":
+        conditions.append(Event.hazard_class.is_(None))
+    elif hazard_class:
+        conditions.append(Event.hazard_class == hazard_class)
+    if kind:
+        conditions.append(Event.kind == kind)
+    if q:
+        conditions.append(Event.title.ilike(f"%{q}%"))
+    return conditions
+
+
+def _event_count(session: Session, conditions: list) -> int:
+    return session.scalar(select(func.count()).select_from(Event).where(*conditions)) or 0
+
+
 def _event_cards(
     session: Session,
     *,
@@ -205,6 +244,7 @@ def _event_cards(
     q: str | None = None,
     sort: str = "resonance",
     limit: int = 100,
+    offset: int = 0,
 ) -> list[EventCard]:
     primary_count = func.count(ArticleMention.article_id).filter(ArticleMention.is_primary)
     mention_count = func.count(ArticleMention.article_id)
@@ -236,18 +276,12 @@ def _event_cards(
         select(Event, primary_count, mention_count, source_count, first_lead.label("lead"))
         .outerjoin(ArticleMention, ArticleMention.event_id == Event.id)
         .outerjoin(Article, Article.id == ArticleMention.article_id)
+        .where(*_event_conditions(hazard_class=hazard_class, kind=kind, q=q))
         .group_by(Event.id)
         .order_by(*order_by)
+        .offset(offset)
         .limit(limit)
     )
-    if hazard_class == "none":
-        stmt = stmt.where(Event.hazard_class.is_(None))
-    elif hazard_class:
-        stmt = stmt.where(Event.hazard_class == hazard_class)
-    if kind:
-        stmt = stmt.where(Event.kind == kind)
-    if q:
-        stmt = stmt.where(Event.title.ilike(f"%{q}%"))
 
     rows = session.execute(stmt).all()
     return [
@@ -419,12 +453,25 @@ def index(
     kind: str | None = None,
     q: str | None = None,
     sort: str = "resonance",
+    page: int = 1,
+    per_page: int | None = None,
 ) -> HTMLResponse:
     valid_classes = {item.value for item in HazardClass} | {"none"}
     valid_kinds = {item.value for item in EventKind}
     selected_class = hazard_class if hazard_class in valid_classes else None
     selected_kind = kind if kind in valid_kinds else None
     selected_sort = sort if sort in SORT_LABELS else "resonance"
+    selected_per_page = per_page if per_page in PAGE_SIZE_OPTIONS else DEFAULT_PAGE_SIZE
+
+    conditions = _event_conditions(
+        hazard_class=selected_class,
+        kind=selected_kind,
+        q=q,
+    )
+    total = _event_count(session, conditions)
+    pages = max((total + selected_per_page - 1) // selected_per_page, 1)
+    current_page = min(max(page, 1), pages)
+    offset = (current_page - 1) * selected_per_page
 
     cards = _event_cards(
         session,
@@ -432,6 +479,8 @@ def index(
         kind=selected_kind,
         q=q,
         sort=selected_sort,
+        limit=selected_per_page,
+        offset=offset,
     )
     context = {
         "cards": cards,
@@ -439,6 +488,11 @@ def index(
         "kind": selected_kind,
         "q": q or "",
         "sort": selected_sort,
+        "total": total,
+        "page": current_page,
+        "pages": pages,
+        "per_page": selected_per_page,
+        "page_items": _page_items(current_page, pages),
         "filter_count": sum(
             [
                 bool(selected_class),
@@ -561,6 +615,7 @@ def articles_page(
     source: str | None = None,
     q: str | None = None,
     page: int = 1,
+    per_page: int | None = None,
 ) -> HTMLResponse:
     selected_relevance = relevant if relevant in {"all", "yes", "no", "new"} else "all"
     valid_roles = {item.value for item in ArticleRole}
@@ -568,7 +623,7 @@ def articles_page(
     selected_role = role if role in valid_roles else None
     selected_class = hazard_class if hazard_class in valid_classes else None
     selected_source = source or None
-    current_page = max(page, 1)
+    selected_per_page = per_page if per_page in PAGE_SIZE_OPTIONS else DEFAULT_PAGE_SIZE
 
     conditions = _article_filters(
         relevant=selected_relevance,
@@ -578,11 +633,11 @@ def articles_page(
         q=q,
     )
     total = session.scalar(select(func.count()).select_from(Article).where(*conditions)) or 0
-    pages = max((total + ARTICLE_PAGE_SIZE - 1) // ARTICLE_PAGE_SIZE, 1)
-    current_page = min(current_page, pages)
-    offset = (current_page - 1) * ARTICLE_PAGE_SIZE
+    pages = max((total + selected_per_page - 1) // selected_per_page, 1)
+    current_page = min(max(page, 1), pages)
+    offset = (current_page - 1) * selected_per_page
 
-    items = _article_rows(session, conditions, limit=ARTICLE_PAGE_SIZE, offset=offset)
+    items = _article_rows(session, conditions, limit=selected_per_page, offset=offset)
     sources = (
         session.execute(select(Article.source).distinct().order_by(Article.source)).scalars().all()
     )
@@ -598,7 +653,8 @@ def articles_page(
         "total": total,
         "page": current_page,
         "pages": pages,
-        "page_size": ARTICLE_PAGE_SIZE,
+        "per_page": selected_per_page,
+        "page_items": _page_items(current_page, pages),
         "filter_count": sum(
             [
                 selected_relevance != "all",

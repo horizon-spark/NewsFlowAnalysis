@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import help_dialog %}
+{% from "_macros.html" import help_dialog, pagination %}
 {% block title %}Все статьи — NewsFlow Analyzer{% endblock %}
 
 {% block content %}
@@ -57,7 +57,6 @@
 
 <div class="list-summary">
   <span>Найдено: <strong>{{ total }}</strong> · страница {{ page }} из {{ pages }}</span>
-  <span class="muted">по {{ page_size }} на страницу</span>
 </div>
 
 <div class="table-wrap">
@@ -130,19 +129,5 @@
   </table>
 </div>
 
-{% if pages > 1 %}
-<nav class="pager" aria-label="Страницы">
-  {% if page > 1 %}
-  <a href="{{ request.url.include_query_params(page=page-1) }}">← Назад</a>
-  {% else %}
-  <span class="disabled">← Назад</span>
-  {% endif %}
-  <span>Страница {{ page }} из {{ pages }}</span>
-  {% if page < pages %}
-  <a href="{{ request.url.include_query_params(page=page+1) }}">Вперёд →</a>
-  {% else %}
-  <span class="disabled">Вперёд →</span>
-  {% endif %}
-</nav>
-{% endif %}
+{{ pagination(request, page, pages, per_page, page_items, page_size_options) }}
 {% endblock %}

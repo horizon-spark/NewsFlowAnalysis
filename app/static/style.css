@@ -1731,3 +1731,88 @@ button:disabled {
     flex-direction: column;
   }
 }
+
+/* --- configurable pagination ------------------------------------------- */
+
+.pagination-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px 20px;
+  flex-wrap: wrap;
+  padding: 18px 0 4px;
+}
+
+.per-page {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.per-page-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.per-page-link:hover {
+  text-decoration: none;
+  border-color: #c7d7fe;
+  background: #f8faff;
+}
+
+.per-page-link.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.pagination-bar .pager {
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pager-current {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.pager-ellipsis {
+  color: var(--muted);
+}
+
+.pagination-bar .pager a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.pagination-bar .pager a:hover {
+  background: #eef2f6;
+  text-decoration: none;
+}

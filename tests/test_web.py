@@ -20,12 +20,13 @@ from app.models import (
 )
 
 
-def _seed_event(session: Session) -> tuple[Event, Article]:
+def _seed_event(session: Session, *, suffix: str = "") -> tuple[Event, Article]:
+    title = "Авария на теплотрассе" + suffix
     event = Event(
         kind=EventKind.INCIDENT,
         hazard_class=HazardClass.TECHNOGENIC,
         status=EventStatus.OPEN,
-        title="Авария на теплотрассе",
+        title=title,
         geo="ru-ivanovo",
         occurred_at=datetime(2026, 11, 26, 12, tzinfo=UTC),
         severity={"affected": 4000},
@@ -39,11 +40,11 @@ def _seed_event(session: Session) -> tuple[Event, Article]:
     article = Article(
         url=f"https://example.com/seed-{event.id}",
         source="Тест",
-        title="Авария на теплотрассе",
+        title=title,
         lead="Без тепла остались жители микрорайона",
         body="Тестовое тело",
         published_at=datetime(2026, 11, 26, 12, tzinfo=UTC),
-        content_hash=hashlib.sha256(f"seed-{event.id}".encode()).hexdigest(),
+        content_hash=hashlib.sha256(f"seed-{event.id}-{suffix}".encode()).hexdigest(),
         is_relevant=True,
         predicted_role="incident",
         predicted_class="technogenic",
@@ -178,3 +179,36 @@ def test_removed_pages_are_not_available(connection: Connection) -> None:
         assert client.get("/export/articles.csv").status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_events_and_articles_pagination(connection: Connection) -> None:
+    with Session(bind=connection) as session:
+        for index in range(1, 12):
+            _seed_event(session, suffix=f" №{index:02d}")
+
+        def override():
+            yield session
+
+        app.dependency_overrides[get_session] = override
+        try:
+            client = TestClient(app)
+            events_first = client.get("/?per_page=10")
+            events_second = client.get("/?per_page=10&page=2")
+            articles_first = client.get("/articles?per_page=10")
+            articles_second = client.get("/articles?per_page=10&page=2")
+        finally:
+            app.dependency_overrides.clear()
+
+    assert events_first.status_code == 200
+    assert "№11" in events_first.text
+    assert "№01" not in events_first.text
+    assert events_second.status_code == 200
+    assert "№01" in events_second.text
+    assert "№11" not in events_second.text
+
+    assert articles_first.status_code == 200
+    assert "№11" in articles_first.text
+    assert "№01" not in articles_first.text
+    assert articles_second.status_code == 200
+    assert "№01" in articles_second.text
+    assert "№11" not in articles_second.text
