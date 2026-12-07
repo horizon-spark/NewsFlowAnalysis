@@ -63,9 +63,11 @@ def next_run_at(settings: CollectionSettings) -> datetime | None:
 def is_due(settings: CollectionSettings, *, now: datetime | None = None) -> bool:
     if not settings.enabled:
         return False
+    if settings.last_run_at is None:
+        return True
     moment = now or datetime.now(UTC)
-    scheduled = next_run_at(settings)
-    return scheduled is None or scheduled <= moment
+    scheduled = settings.last_run_at + timedelta(minutes=settings.interval_minutes)
+    return scheduled <= moment
 
 
 def collection_is_running() -> bool:
