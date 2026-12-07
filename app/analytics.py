@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
@@ -45,6 +45,25 @@ class FunnelStep:
     value: int
     share: float
     hint: str
+
+
+@dataclass(frozen=True)
+class DailyPoint:
+    day: date
+    articles: int
+    relevant: int
+    events: int
+    article_height: float
+    relevant_height: float
+    event_height: float
+
+
+@dataclass(frozen=True)
+class DailyActivity:
+    points: list[DailyPoint]
+    total_articles: int
+    total_relevant: int
+    total_events: int
 
 
 @dataclass(frozen=True)
@@ -149,9 +168,81 @@ def funnel(snap: Snapshot) -> list[FunnelStep]:
     ]
 
 
+def daily_activity(session: Session, days: int = 14) -> DailyActivity:
+    article_rows = session.execute(
+        select(
+            func.date(Article.processed_at).label("day"),
+            func.count().label("articles"),
+            func.count().filter(Article.is_relevant.is_(True)).label("relevant"),
+        )
+        .where(Article.processed_at.is_not(None))
+        .group_by(func.date(Article.processed_at))
+    ).all()
+    event_rows = session.execute(
+        select(func.date(Event.created_at).label("day"), func.count().label("events")).group_by(
+            func.date(Event.created_at)
+        )
+    ).all()
+
+    def _as_date(value) -> date:
+        return date.fromisoformat(value) if isinstance(value, str) else value
+
+    articles = {
+        _as_date(row.day): (int(row.articles or 0), int(row.relevant or 0)) for row in article_rows
+    }
+    events = {_as_date(row.day): int(row.events or 0) for row in event_rows}
+    all_days = set(articles) | set(events)
+    if not all_days:
+        return DailyActivity(points=[], total_articles=0, total_relevant=0, total_events=0)
+
+    latest = max(all_days)
+    earliest = min(all_days)
+    span = min(days, max((latest - earliest).days + 1, 1))
+    start = latest - timedelta(days=span - 1)
+
+    points: list[DailyPoint] = []
+    max_articles = max(
+        (articles.get(start + timedelta(days=index), (0, 0))[0] for index in range(span)), default=0
+    )
+    max_events = max(
+        (events.get(start + timedelta(days=index), 0) for index in range(span)), default=0
+    )
+
+    for index in range(span):
+        day = start + timedelta(days=index)
+        article_count, relevant_count = articles.get(day, (0, 0))
+        event_count = events.get(day, 0)
+        points.append(
+            DailyPoint(
+                day=day,
+                articles=article_count,
+                relevant=relevant_count,
+                events=event_count,
+                article_height=round(article_count / max_articles * 100, 1)
+                if max_articles
+                else 0.0,
+                relevant_height=round(relevant_count / max_articles * 100, 1)
+                if max_articles
+                else 0.0,
+                event_height=round(event_count / max_events * 100, 1) if max_events else 0.0,
+            )
+        )
+
+    return DailyActivity(
+        points=points,
+        total_articles=sum(point.articles for point in points),
+        total_relevant=sum(point.relevant for point in points),
+        total_events=sum(point.events for point in points),
+    )
+
+
 def flow_data(session: Session) -> dict:
     snap = snapshot(session)
-    return {"snapshot": snap, "funnel": funnel(snap)}
+    return {
+        "snapshot": snap,
+        "funnel": funnel(snap),
+        "daily": daily_activity(session),
+    }
 
 
 def _health_status(articles: int, freshness_days: int | None) -> tuple[str, str, str]:

@@ -45,6 +45,7 @@ def _seed_event(session: Session, *, suffix: str = "") -> tuple[Event, Article]:
         body="Тестовое тело",
         published_at=datetime(2026, 11, 26, 12, tzinfo=UTC),
         content_hash=hashlib.sha256(f"seed-{event.id}-{suffix}".encode()).hexdigest(),
+        processed_at=datetime(2026, 11, 26, 12, tzinfo=UTC),
         is_relevant=True,
         predicted_role="incident",
         predicted_class="technogenic",
@@ -98,6 +99,9 @@ def test_flow_page(connection: Connection) -> None:
     assert "Поток данных" in response.text
     assert "Собрано из RSS" in response.text
     assert "Событий-кластеров" in response.text
+    assert "Активность по дням" in response.text
+    assert "Обработано статей" in response.text
+    assert "Создано событий" in response.text
     assert "Авария на теплотрассе" not in response.text
 
 

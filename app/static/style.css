@@ -1816,3 +1816,44 @@ button:disabled {
   background: #eef2f6;
   text-decoration: none;
 }
+
+/* --- daily pipeline activity ------------------------------------------- */
+
+.activity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.activity-block {
+  display: grid;
+  gap: 8px;
+}
+
+.activity-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.activity-head strong {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.timeline-bar.events {
+  background: #7f56d9;
+}
+
+.legend-dot.events {
+  background: #7f56d9;
+}
+
+@media (max-width: 900px) {
+  .activity-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
