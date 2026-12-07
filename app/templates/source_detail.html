@@ -1,8 +1,16 @@
 {% extends "base.html" %}
+{% from "_macros.html" import help_dialog %}
 {% block title %}{{ source.source }} — Источники — NewsFlow Analyzer{% endblock %}
 
 {% block content %}
-<a class="back" href="/sources">← К источникам</a>
+<div class="page-tools">
+  <a class="back" href="/sources">← К источникам</a>
+  {% call help_dialog("source-help", "О карточке источника") %}
+  <p>Карточка показывает последние публикации выбранного фида и события, в которых эти публикации участвуют.</p>
+  <p>Здоровье источника оценивается по свежести последней публикации относительно самого свежего источника в базе. Доля релевантных и число событий показывают вклад источника в результат пайплайна.</p>
+  <p>Ссылка «Все статьи источника» открывает полный отфильтрованный список на странице «Все статьи».</p>
+  {% endcall %}
+</div>
 
 <header class="event-header source-header health-{{ source.status }}">
   <div class="badges">
@@ -41,7 +49,6 @@
   <div class="panel-head">
     <div>
       <h2>Последние статьи</h2>
-      <p class="panel-note">До {{ articles|length }} публикаций источника.</p>
     </div>
     <a class="muted-link" href="/articles?source={{ source.source|urlencode }}">Все статьи источника →</a>
   </div>
@@ -99,7 +106,6 @@
   <div class="panel-head">
     <div>
       <h2>События источника</h2>
-      <p class="panel-note">Кластеры, в которых есть публикации этого источника.</p>
     </div>
   </div>
 

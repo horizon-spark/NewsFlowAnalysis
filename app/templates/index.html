@@ -1,39 +1,51 @@
 {% extends "base.html" %}
+{% from "_macros.html" import help_dialog %}
 {% block title %}События — NewsFlow Analyzer{% endblock %}
 
 {% block content %}
 <section class="page-head">
   <div>
     <h1>События</h1>
-    <p>Кластеры публикаций об опасных явлениях, собранные из RSS.</p>
+  </div>
+  <div class="head-actions">
+    {% call help_dialog("events-help", "О событиях") %}
+    <p>Событие — это кластер публикаций об одном опасном явлении. Публикации объединяются по классу, гео, дате и близости эмбеддингов.</p>
+    <p>Резонанс показывает заметность события, а доверие — независимость и официальность подтверждений. Это разные оси и они не заменяют друг друга.</p>
+    <p>Фильтры можно свернуть, чтобы список занимал меньше места. Сортировка меняет порядок карточек, но не состав выборки.</p>
+    {% endcall %}
   </div>
 </section>
 
-<form class="filters" method="get" action="/">
-  <select name="hazard_class" aria-label="Класс опасного явления">
-    <option value="">Все классы</option>
-    {% for value, label in class_options %}
-    <option value="{{ value }}" {% if hazard_class == value %}selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
+<details class="filters-details" {% if filter_count %}open{% endif %}>
+  <summary class="filters-summary">
+    <span>Фильтры{% if filter_count %} · активно: {{ filter_count }}{% endif %}</span>
+  </summary>
+  <form class="filters" method="get" action="/">
+    <select name="hazard_class" aria-label="Класс опасного явления">
+      <option value="">Все классы</option>
+      {% for value, label in class_options %}
+      <option value="{{ value }}" {% if hazard_class == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
 
-  <select name="kind" aria-label="Тип события">
-    <option value="">Все типы</option>
-    {% for value, label in kind_options %}
-    <option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
+    <select name="kind" aria-label="Тип события">
+      <option value="">Все типы</option>
+      {% for value, label in kind_options %}
+      <option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
 
-  <select name="sort" aria-label="Сортировка">
-    {% for value, label in sort_options %}
-    <option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
+    <select name="sort" aria-label="Сортировка">
+      {% for value, label in sort_options %}
+      <option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
 
-  <input type="search" name="q" value="{{ q }}" placeholder="Поиск по заголовку">
-  <button type="submit">Фильтр</button>
-  <a class="reset" href="/">Сбросить</a>
-</form>
+    <input type="search" name="q" value="{{ q }}" placeholder="Поиск по заголовку">
+    <button type="submit">Применить</button>
+    <a class="reset" href="/">Сбросить</a>
+  </form>
+</details>
 
 <div class="list-summary">
   <span>Найдено: <strong>{{ cards|length }}</strong></span>

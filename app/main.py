@@ -439,6 +439,14 @@ def index(
         "kind": selected_kind,
         "q": q or "",
         "sort": selected_sort,
+        "filter_count": sum(
+            [
+                bool(selected_class),
+                bool(selected_kind),
+                bool(q),
+                selected_sort != "resonance",
+            ]
+        ),
     }
     return templates.TemplateResponse(request=request, name="index.html", context=context)
 
@@ -591,5 +599,14 @@ def articles_page(
         "page": current_page,
         "pages": pages,
         "page_size": ARTICLE_PAGE_SIZE,
+        "filter_count": sum(
+            [
+                selected_relevance != "all",
+                bool(selected_role),
+                bool(selected_class),
+                bool(selected_source),
+                bool(q),
+            ]
+        ),
     }
     return templates.TemplateResponse(request=request, name="articles.html", context=context)

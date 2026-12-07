@@ -1,47 +1,59 @@
 {% extends "base.html" %}
+{% from "_macros.html" import help_dialog %}
 {% block title %}Все статьи — NewsFlow Analyzer{% endblock %}
 
 {% block content %}
 <section class="page-head">
   <div>
     <h1>Все статьи</h1>
-    <p>Диагностика пайплайна: что отсеклось, что прошло и почему.</p>
+  </div>
+  <div class="head-actions">
+    {% call help_dialog("articles-help", "О странице «Все статьи»") %}
+    <p>Это диагностика пайплайна: здесь видно, какие публикации прошли фильтр, какая роль и класс им назначены и почему.</p>
+    <p>«Релевантность» — результат словарного фильтра. «Класс / роль» и score показывают предсказание анализатора. В колонке «Событие» — ссылка на кластер, если публикация к нему привязана.</p>
+    <p>Фильтры можно свернуть. Сброс возвращает полный список без ограничений.</p>
+    {% endcall %}
   </div>
 </section>
 
-<form class="filters" method="get" action="/articles">
-  <select name="relevant" aria-label="Релевантность">
-    <option value="all" {% if relevant == "all" %}selected{% endif %}>Все</option>
-    <option value="yes" {% if relevant == "yes" %}selected{% endif %}>Релевантные</option>
-    <option value="no" {% if relevant == "no" %}selected{% endif %}>Нерелевантные</option>
-    <option value="new" {% if relevant == "new" %}selected{% endif %}>Не обработанные</option>
-  </select>
+<details class="filters-details" {% if filter_count %}open{% endif %}>
+  <summary class="filters-summary">
+    <span>Фильтры{% if filter_count %} · активно: {{ filter_count }}{% endif %}</span>
+  </summary>
+  <form class="filters" method="get" action="/articles">
+    <select name="relevant" aria-label="Релевантность">
+      <option value="all" {% if relevant == "all" %}selected{% endif %}>Все</option>
+      <option value="yes" {% if relevant == "yes" %}selected{% endif %}>Релевантные</option>
+      <option value="no" {% if relevant == "no" %}selected{% endif %}>Нерелевантные</option>
+      <option value="new" {% if relevant == "new" %}selected{% endif %}>Не обработанные</option>
+    </select>
 
-  <select name="role" aria-label="Роль">
-    <option value="">Все роли</option>
-    {% for value, label in role_options %}
-    <option value="{{ value }}" {% if role == value %}selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
+    <select name="role" aria-label="Роль">
+      <option value="">Все роли</option>
+      {% for value, label in role_options %}
+      <option value="{{ value }}" {% if role == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
 
-  <select name="hazard_class" aria-label="Класс">
-    <option value="">Все классы</option>
-    {% for value, label in class_options %}
-    <option value="{{ value }}" {% if hazard_class == value %}selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
+    <select name="hazard_class" aria-label="Класс">
+      <option value="">Все классы</option>
+      {% for value, label in class_options %}
+      <option value="{{ value }}" {% if hazard_class == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
 
-  <select name="source" aria-label="Источник">
-    <option value="">Все источники</option>
-    {% for item in sources %}
-    <option value="{{ item }}" {% if source == item %}selected{% endif %}>{{ item }}</option>
-    {% endfor %}
-  </select>
+    <select name="source" aria-label="Источник">
+      <option value="">Все источники</option>
+      {% for item in sources %}
+      <option value="{{ item }}" {% if source == item %}selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
 
-  <input type="search" name="q" value="{{ q }}" placeholder="Поиск по заголовку">
-  <button type="submit">Фильтр</button>
-  <a class="reset" href="/articles">Сбросить</a>
-</form>
+    <input type="search" name="q" value="{{ q }}" placeholder="Поиск по заголовку">
+    <button type="submit">Применить</button>
+    <a class="reset" href="/articles">Сбросить</a>
+  </form>
+</details>
 
 <div class="list-summary">
   <span>Найдено: <strong>{{ total }}</strong> · страница {{ page }} из {{ pages }}</span>

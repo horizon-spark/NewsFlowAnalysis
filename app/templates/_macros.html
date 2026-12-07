@@ -1,0 +1,14 @@
+{% macro help_dialog(id, title, label="Как это работает") %}
+<button type="button" class="button-link secondary help-button" data-dialog-open="{{ id }}">
+  {{ label }}
+</button>
+<dialog id="{{ id }}" class="help-dialog" aria-labelledby="{{ id }}-title">
+  <div class="help-dialog-head">
+    <h2 id="{{ id }}-title">{{ title }}</h2>
+    <button type="button" class="help-dialog-close" data-dialog-close aria-label="Закрыть">×</button>
+  </div>
+  <div class="help-dialog-body">
+    {{ caller() }}
+  </div>
+</dialog>
+{% endmacro %}

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}NewsFlow Analyzer{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261207e">
+  <link rel="stylesheet" href="/static/style.css?v=20261207f">
 </head>
 <body>
   <header class="topbar">
@@ -27,5 +27,27 @@
   <footer class="container footer">
     <span>Прототип v0 · практика · семантический анализ новостных потоков</span>
   </footer>
+
+  <script>
+    document.addEventListener("click", (event) => {
+      const opener = event.target.closest("[data-dialog-open]");
+      if (opener) {
+        const dialog = document.getElementById(opener.dataset.dialogOpen);
+        if (dialog) dialog.showModal();
+        return;
+      }
+
+      const closer = event.target.closest("[data-dialog-close]");
+      if (closer) {
+        closer.closest("dialog")?.close();
+      }
+    });
+
+    document.querySelectorAll("dialog.help-dialog").forEach((dialog) => {
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+    });
+  </script>
 </body>
 </html>

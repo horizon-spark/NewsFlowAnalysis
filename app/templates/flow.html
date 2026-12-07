@@ -1,13 +1,25 @@
 {% extends "base.html" %}
+{% from "_macros.html" import help_dialog %}
 {% block title %}Поток данных — NewsFlow Analyzer{% endblock %}
 
 {% block content %}
 <section class="page-head">
   <div>
     <h1>Поток данных</h1>
-    <p>Этапы конвейера и число публикаций, которые остаются на каждом из них.</p>
   </div>
-  <span class="muted">обработано {{ snapshot.processed }} из {{ snapshot.articles }}</span>
+  <div class="head-actions">
+    <span class="muted">обработано {{ snapshot.processed }} из {{ snapshot.articles }}</span>
+    {% call help_dialog("flow-help", "Как работает поток данных") %}
+    <ol class="flow-explain">
+      <li><strong>RSS.</strong> Каждый выбранный источник опрашивается командой ingest или автоматическим сбором.</li>
+      <li><strong>Дедупликация.</strong> Точные дубли отсекаются, near-дубли сохраняются со ссылкой на оригинал.</li>
+      <li><strong>Фильтр.</strong> Словарный анализ определяет релевантность, роль, класс, гео и severity.</li>
+      <li><strong>Кластеризация.</strong> Публикации объединяются в события по классу, гео, дате и косинусу эмбеддингов.</li>
+      <li><strong>События.</strong> Для кластера считаются резонанс и доверие.</li>
+    </ol>
+    <p>Проценты показывают, какая доля публикаций перешла на следующий этап относительно предыдущего.</p>
+    {% endcall %}
+  </div>
 </section>
 
 <section class="panel flow-panel">
@@ -31,16 +43,5 @@
     </div>
     {% endfor %}
   </div>
-</section>
-
-<section class="panel flow-note">
-  <h2>Что происходит между шагами</h2>
-  <ol class="flow-explain">
-    <li><strong>RSS.</strong> Каждый источник опрашивается вручную командой ingest.</li>
-    <li><strong>Дедупликация.</strong> Точные дубли отсекаются, near-дубли сохраняются со ссылкой на оригинал.</li>
-    <li><strong>Фильтр.</strong> Словарный анализ определяет релевантность, роль, класс, гео и severity.</li>
-    <li><strong>Кластеризация.</strong> Публикации объединяются в события по классу, гео, дате и косинусу эмбеддингов.</li>
-    <li><strong>События.</strong> Для кластера считаются резонанс и доверие.</li>
-  </ol>
 </section>
 {% endblock %}

@@ -1,19 +1,26 @@
 {% extends "base.html" %}
+{% from "_macros.html" import help_dialog %}
 {% block title %}Источники — NewsFlow Analyzer{% endblock %}
 
 {% block content %}
 <section class="page-head">
   <div>
     <h1>Источники</h1>
-    <p>Здоровье фидов и вклад каждого источника в статьи и события.</p>
   </div>
-  <span class="muted">{{ sources|length }} источников</span>
+  <div class="head-actions">
+    <span class="muted">{{ sources|length }} источников</span>
+    {% call help_dialog("sources-help", "Как считается здоровье источника") %}
+    <p>Здоровье считается по свежести последней публикации относительно самого свежего источника в базе:</p>
+    <ul class="help-list">
+      <li><strong>В норме</strong> — последняя публикация не старше 1 дня;</li>
+      <li><strong>Отстаёт</strong> — от 2 до 7 дней;</li>
+      <li><strong>Устарел</strong> — больше 7 дней без новых публикаций;</li>
+      <li><strong>Нет данных</strong> — статей или дат публикации нет.</li>
+    </ul>
+    <p>Доля релевантных и число событий показывают вклад источника, но не влияют на техническое здоровье фида.</p>
+    {% endcall %}
+  </div>
 </section>
-
-<p class="source-note">
-  Здоровье считается по свежести последней публикации относительно самого свежего
-  источника в базе: в норме — до 1 дня, отстаёт — 2–7 дней, устарел — больше 7 дней.
-</p>
 
 <section class="source-list">
   {% for row in sources %}

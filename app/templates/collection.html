@@ -1,18 +1,24 @@
 {% extends "base.html" %}
+{% from "_macros.html" import help_dialog %}
 {% block title %}Автосбор — NewsFlow Analyzer{% endblock %}
 
 {% block content %}
 <section class="page-head">
   <div>
     <h1>Автоматический сбор</h1>
-    <p>Периодическая загрузка RSS и запуск пайплайна, пока работает UI-сервер.</p>
   </div>
   <div class="head-actions">
-    <form method="post" action="/collection/run">
-      <button type="submit" {% if running %}disabled{% endif %}>
-        {% if running %}Сбор выполняется…{% else %}Запустить сейчас{% endif %}
-      </button>
-    </form>
+    {% call help_dialog("collection-help", "Как работает автосбор") %}
+    <p>Автосбор периодически загружает RSS-фиды и при необходимости запускает пайплайн.</p>
+    <ul class="help-list">
+      <li>планировщик проверяет расписание каждые 15 секунд;</li>
+      <li>работает только пока запущен UI-сервер и только в одном экземпляре приложения;</li>
+      <li>интервал и набор источников общие для всех выбранных фидов;</li>
+      <li>ручной запуск и автоматический запуск не выполняются одновременно;</li>
+      <li>для шага пайплайна нужен установленный ML-extra.</li>
+    </ul>
+    <p>Настройки и статус последнего запуска сохраняются в базе данных.</p>
+    {% endcall %}
   </div>
 </section>
 
@@ -32,102 +38,99 @@
 </div>
 {% endif %}
 
-<div class="grid-2 collection-grid">
-  <section class="panel">
-    <div class="panel-head">
-      <div>
-        <h2>Статус</h2>
-        <p class="panel-note">Последний запуск и следующий плановый запуск.</p>
-      </div>
+<section class="panel collection-card">
+  <div class="panel-head">
+    <div>
+      <h2>Статус</h2>
+    </div>
+    <div class="status-actions">
       <span class="badge status-pill status-{{ collection.last_status or 'never' }}">{{ status_label }}</span>
+      <form method="post" action="/collection/run">
+        <button type="submit" {% if running %}disabled{% endif %}>
+          {% if running %}Сбор выполняется…{% else %}Запустить сейчас{% endif %}
+        </button>
+      </form>
     </div>
+  </div>
 
-    <dl class="explain collection-status">
-      <dt>Автосбор</dt>
-      <dd>{% if collection.enabled %}включён{% else %}выключен{% endif %}</dd>
-      <dt>Интервал</dt>
-      <dd>каждые {{ collection.interval_minutes }} мин.</dd>
-      <dt>Следующий запуск</dt>
-      <dd>{{ next_run_text }}</dd>
-      <dt>Последний запуск</dt>
-      <dd>{{ format_dt(collection.last_run_at) }}</dd>
-      <dt>Последний результат</dt>
-      <dd>
-        {{ status_label }}
-        {% if collection.last_message %}· {{ collection.last_message }}{% endif %}
-      </dd>
-      {% if collection.last_finished_at %}
-      <dt>Завершён</dt>
-      <dd>{{ format_dt(collection.last_finished_at) }}</dd>
-      {% endif %}
-    </dl>
-
-    <div class="rank-box collection-result">
-      <div>
-        <span class="rank-value">{{ collection.last_inserted }}</span>
-        <span class="rank-label">новых статей</span>
-      </div>
-      <div>
-        <span class="rank-value">{{ collection.last_events }}</span>
-        <span class="rank-label">новых событий</span>
-      </div>
-      <div>
-        <span class="rank-value">{{ collection.per_feed_limit }}</span>
-        <span class="rank-label">лимит на фид</span>
-      </div>
+  <div class="status-facts">
+    <div class="status-fact">
+      <span class="status-fact-label">Автосбор</span>
+      <strong>{% if collection.enabled %}включён{% else %}выключен{% endif %}</strong>
     </div>
-
-    <p class="panel-note">
-      Планировщик проверяет расписание каждые 15 секунд. Автосбор работает только
-      в одном запущенном экземпляре приложения.
-    </p>
-  </section>
-
-  <section class="panel">
-    <div class="panel-head">
-      <div>
-        <h2>Настройки</h2>
-        <p class="panel-note">Общий интервал для выбранных источников.</p>
-      </div>
+    <div class="status-fact">
+      <span class="status-fact-label">Интервал</span>
+      <strong>{{ collection.interval_minutes }} мин.</strong>
     </div>
+    <div class="status-fact">
+      <span class="status-fact-label">Следующий запуск</span>
+      <strong>{{ next_run_text }}</strong>
+    </div>
+    <div class="status-fact">
+      <span class="status-fact-label">Последний запуск</span>
+      <strong>{{ format_dt(collection.last_run_at) }}</strong>
+    </div>
+    <div class="status-fact">
+      <span class="status-fact-label">Новых статей</span>
+      <strong>{{ collection.last_inserted }}</strong>
+    </div>
+    <div class="status-fact">
+      <span class="status-fact-label">Новых событий</span>
+      <strong>{{ collection.last_events }}</strong>
+    </div>
+  </div>
 
-    <form class="settings-form" method="post" action="/collection">
+  {% if collection.last_message %}
+  <p class="collection-message">Последний результат: {{ collection.last_message }}</p>
+  {% endif %}
+</section>
+
+<section class="panel collection-card">
+  <div class="panel-head">
+    <div>
+      <h2>Настройки</h2>
+    </div>
+  </div>
+
+  <form class="settings-form settings-horizontal" method="post" action="/collection">
+    <div class="settings-switches">
       <label class="checkbox settings-toggle">
         <input type="checkbox" name="enabled" value="on" {% if collection.enabled %}checked{% endif %}>
         Автосбор включён
       </label>
-
-      <div class="form-grid">
-        <label>
-          Интервал, минут
-          <input type="number" name="interval_minutes" min="1" max="1440" value="{{ collection.interval_minutes }}" required>
-        </label>
-        <label>
-          Лимит статей на фид
-          <input type="number" name="per_feed_limit" min="1" max="200" value="{{ collection.per_feed_limit }}" required>
-        </label>
-      </div>
-
       <label class="checkbox">
         <input type="checkbox" name="run_pipeline" value="on" {% if collection.run_pipeline %}checked{% endif %}>
         Запускать пайплайн после загрузки
       </label>
+    </div>
 
-      <fieldset class="feed-list">
-        <legend>Источники</legend>
-        {% for feed in feeds %}
-        <label class="feed-option">
-          <input type="checkbox" name="feed" value="{{ feed.name }}" {% if feed.name in selected_feeds %}checked{% endif %}>
-          <span>
-            <strong>{{ feed.source }}</strong>
-            <small>{{ feed.name }}{% if feed.is_official %} · официальный{% endif %}</small>
-          </span>
-        </label>
-        {% endfor %}
-      </fieldset>
+    <div class="form-grid">
+      <label>
+        Интервал, минут
+        <input type="number" name="interval_minutes" min="1" max="1440" value="{{ collection.interval_minutes }}" required>
+      </label>
+      <label>
+        Лимит статей на фид
+        <input type="number" name="per_feed_limit" min="1" max="200" value="{{ collection.per_feed_limit }}" required>
+      </label>
+    </div>
 
+    <fieldset class="feed-list feed-list-horizontal">
+      <legend>Источники</legend>
+      {% for feed in feeds %}
+      <label class="feed-option">
+        <input type="checkbox" name="feed" value="{{ feed.name }}" {% if feed.name in selected_feeds %}checked{% endif %}>
+        <span>
+          <strong>{{ feed.source }}</strong>
+          <small>{{ feed.name }}{% if feed.is_official %} · официальный{% endif %}</small>
+        </span>
+      </label>
+      {% endfor %}
+    </fieldset>
+
+    <div class="form-actions">
       <button type="submit">Сохранить настройки</button>
-    </form>
-  </section>
-</div>
+    </div>
+  </form>
+</section>
 {% endblock %}
