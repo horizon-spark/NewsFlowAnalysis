@@ -42,6 +42,10 @@
     </select>
 
     <input type="search" name="q" value="{{ q }}" placeholder="Поиск по заголовку">
+    <label class="checkbox">
+      <input type="checkbox" name="review" value="yes" {% if review %}checked{% endif %}>
+      Только требующие проверки
+    </label>
     <button type="submit">Применить</button>
     <a class="reset" href="/">Сбросить</a>
   </form>
@@ -49,6 +53,14 @@
 
 <div class="list-summary">
   <span>Найдено: <strong>{{ total }}</strong></span>
+  <span>
+    Требуют проверки: <strong>{{ review_total }}</strong>
+    {% if review %}
+    · <a href="/">показать все</a>
+    {% else %}
+    · <a href="/?review=yes">показать</a>
+    {% endif %}
+  </span>
 </div>
 
 <div class="event-list">
@@ -64,6 +76,9 @@
         {% endif %}
         {% if card.event.official_confirmed %}
         <span class="badge badge-official">официально</span>
+        {% endif %}
+        {% if card.event.needs_review %}
+        <span class="badge badge-review">на проверке</span>
         {% endif %}
       </div>
       <time class="event-date">{{ format_dt(card.event.occurred_at) }}</time>
@@ -88,7 +103,11 @@
     {% endif %}
   </article>
   {% else %}
-  <p class="empty">Событий нет. Запустите <code>python -m app.pipeline</code>.</p>
+  <p class="empty">
+    Событий нет. Загрузите RSS и запустите пайплайн: откройте
+    <a href="/collection">«Автосбор»</a> и нажмите «Запустить сейчас».
+    Команды для Docker и локального запуска — в README.
+  </p>
   {% endfor %}
 </div>
 

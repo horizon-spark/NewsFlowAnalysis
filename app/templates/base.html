@@ -4,22 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}NewsFlow Analyzer{% endblock %}</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b02e24'/%3E%3Cpath d='M9 21 L16 10 L23 21' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/style.css?v=20261207r1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffffff'/%3E%3Cpath d='M9 21 L16 10 L23 21' fill='none' stroke='%23052962' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css?v=20261209r6">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="/">
         <svg class="brand-mark" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-          <rect width="32" height="32" rx="7" fill="#b02e24"/>
-          <path d="M9 21 L16 10 L23 21" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect width="32" height="32" rx="7" fill="#ffffff"/>
+          <path d="M9 21 L16 10 L23 21" fill="none" stroke="#052962" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <span>NewsFlow&thinsp;<em>Analyzer</em></span>
       </a>
       <nav class="nav">
         <a href="/flow" {% if request.url.path == "/flow" %}class="active"{% endif %}>Поток данных</a>
-        <a href="/" {% if request.url.path == "/" %}class="active"{% endif %}>События</a>
+        <a href="/" {% if request.url.path == "/" and request.query_params.get("review") != "yes" %}class="active"{% endif %}>События</a>
+        <a href="/?review=yes" {% if request.url.path == "/" and request.query_params.get("review") == "yes" %}class="active"{% endif %}>Ревью</a>
         <a href="/sources" {% if request.url.path.startswith("/sources") %}class="active"{% endif %}>Источники</a>
         <a href="/articles" {% if request.url.path == "/articles" %}class="active"{% endif %}>Все статьи</a>
         <a href="/collection" {% if request.url.path == "/collection" %}class="active"{% endif %}>Автосбор</a>

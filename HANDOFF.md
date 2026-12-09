@@ -1,12 +1,14 @@
 # Handoff: NewsFlow Analyzer
 
-**Дата:** 07.12.2026  
+**Дата:** 09.12.2026  
 **Статус:** первая демо-версия зафиксирована: пайплайн + визуализация, данные в
-локальной БД, UI-сервер запускается локально; визуальная доработка (редакционная
-тема вместо дефолтного «нейроночного» дашборда) закоммичена.  
+локальной БД. Добавлена полная сборка через Docker Compose: PostgreSQL и
+приложение поднимаются одной командой, миграции применяются при старте,
+ML-зависимости уже внутри образа. Подготовлены презентация на 9 слайдов и
+текст выступления на 5–7 минут.  
 **Репозиторий:** `/home/horizon-spark/GitHub/NewsFlowAnalyzer`  
-**Ветка:** `main`, последний коммит — `Restyle UI with an editorial theme and
-freeze the v0 demo`.
+**Ветка:** `main`; последний закоммиченный коммит — `Make README launch
+instructions current`, доработка Docker Compose пока в рабочем дереве.
 
 ## 1. Что это
 
@@ -23,44 +25,55 @@ freeze the v0 demo`.
 статье; резонанс события считается только по primary/update-связям и отделён от
 достоверности (credibility).
 
-## 2. Текущее состояние (проверено 05.12.2026)
+## 2. Текущее состояние (проверено 09.12.2026)
 
 | Компонент | Состояние |
 |---|---|
-| Python | 3.12.3, закреплён в `.python-version` |
+| Python | 3.12.3 на хосте, закреплён в `.python-version` |
 | uv | 0.11.6 |
 | PostgreSQL | 16 + pgvector, Docker-контейнер `newsflow-db`, healthy, порт **5433** |
-| Миграции | `0001`, `0002`, `0003` (`alembic current` → `0003`) |
-| Данные | **382 статьи**, 31 релевантная, **19 событий**, 27 связей |
-| Тесты | **66 passed** (`uv run --extra ml pytest`) |
-| ML-extra | установлен: `torch 2.15.0+cpu`, `sentence-transformers 6.3.0` |
-| Модель | `paraphrase-multilingual-MiniLM-L12-v2`, 384d, закеширована в `~/.cache/huggingface` |
-| UI-сервер | запускается командой из раздела 3; страницы: обзор, события, ревью, статьи |
-| Git | рабочее дерево чистое |
+| Приложение в Docker | `newsflow-app`, healthy, порт **8000**, миграции при старте |
+| Миграции | `0001`–`0004` (`alembic current` → `0004`) |
+| Данные | локальный демо-прогон: **890 статей**, 93 релевантных, **67 событий**, 87 связей |
+| Тесты | **72 passed** (`uv run --extra ml pytest`) |
+| ML-extra | в образе и локально: `torch 2.15.0+cpu`, `sentence-transformers 6.3.0` |
+| Модель | `paraphrase-multilingual-MiniLM-L12-v2`, 384d; в Docker — volume `hf_cache` |
+| UI | Docker `http://127.0.0.1:8000` или локальный Uvicorn; страницы: поток, события, источники, статьи, автосбор |
+| Git | доработка Docker Compose в рабочем дереве, не закоммичена |
 
 Данные БД и `.env` в git **не входят**. На новой машине проект стартует с пустой
 БД; демо-состояние воспроизводится командами ingest + pipeline.
 
 ## 3. Быстрый старт
 
+Полный стек в Docker (приложение + БД, миграции автоматически):
+
 ```bash
 cd /home/horizon-spark/GitHub/NewsFlowAnalyzer
+cp .env.example .env
+docker compose up -d --build --wait
+curl http://127.0.0.1:8000/health
+```
 
-# БД (если контейнер не запущен)
-docker compose up -d --wait db
+Заполнить демо-данными: открыть `http://127.0.0.1:8000/collection` и нажать
+«Запустить сейчас» (по умолчанию все фиды + пайплайн) либо выполнить:
 
-# Зависимости (ML-extra нужен для пайплайна)
-uv sync --extra ml
-
-# Проверка
-uv run --extra ml pytest
-uv run alembic check
-
-# UI
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```bash
+docker compose exec app python -m app.ingest --all --limit 50
+docker compose exec app python -m app.pipeline --reset
 ```
 
 Открыть `http://127.0.0.1:8000`.
+
+Локальный режим разработки (в Docker только БД):
+
+```bash
+docker compose up -d --wait db
+uv sync --extra ml
+uv run --extra ml pytest
+uv run alembic check
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
 Если Docker Hub зависает на pull:
 
@@ -70,14 +83,15 @@ docker tag mirror.gcr.io/pgvector/pgvector:pg16 pgvector/pgvector:pg16
 docker compose up -d --wait db
 ```
 
-Подробная установка на другой машине, включая вариант без Docker, — в
-`README.md`.
+Первый запуск пайплайна в контейнере скачивает модель в volume `hf_cache`
+(~470 МБ). Образ приложения с torch занимает около 3,8 ГБ. Подробная установка
+на другой машине, включая вариант без Docker, — в `README.md`.
 
 ## 4. Что реализовано
 
 | Слой | Где | Статус |
 |---|---|---|
-| Схема БД, enum'ы, CHECK, HNSW | `migrations/0001–0003`, `app/models` | готово |
+| Схема БД, enum'ы, CHECK, HNSW | `migrations/0001–0004`, `app/models` | готово |
 | RSS-ingest, нормализация, SimHash-дедуп | `app/ingest` | готово |
 | Словарный анализ: релевантность/роль/класс/гео/severity | `app/pipeline/analysis.py`, `geo.py`, `severity.py` | v0 |
 | Эмбеддинги MiniLM 384d | `app/pipeline/embeddings.py` | готово |
@@ -86,13 +100,17 @@ docker compose up -d --wait db
 | CLI пайплайна | `app/pipeline/__main__.py`, `run.py` | готово |
 | Агрегаты для обзора | `app/analytics.py` | готово |
 | UI: поток данных, события, источники, статьи, автосбор | `app/main.py`, `app/templates`, `app/static` | готово |
-| Визуальная тема (редакция) | `app/static/style.css`, `app/templates/base.html` | v1 |
-| Тесты | `tests` | 71 passed |
+| Ревью: бейдж `needs_review` и фильтр «Ревью» | `app/main.py`, `index.html`, `base.html` | готово |
+| Визуальная тема (Guardian-inspired) | `app/static/style.css`, `app/templates/base.html` | v1 |
+| Docker Compose: БД + приложение | `Dockerfile`, `docker-compose.yml`, `docker/entrypoint.sh` | готово |
+| Тесты | `tests` | 72 passed |
 
-Текущий демо-результат: **2 кластера предупреждений по 5 публикаций** (дневные
-прогнозы МЧС и сводки «На контроле») + 17 инцидентов/`other`. Инциденты в пуле
-за 1–2 дня — синглтоны: независимых публикаций об одном пожаре пока нет.
-Это ограничение пула, а не алгоритма.
+Текущий демо-результат: **67 событий**, из них 4 `warning` (дневные прогнозы
+МЧС и сводки «На контроле», по 5–8 публикаций) и 63 `incident`. Большинство
+инцидентов в пуле — синглтоны: независимых публикаций об одном пожаре или
+происшествии пока мало. Это ограничение пула, а не алгоритма. 45 событий
+помечены `needs_review`; в UI они видны бейджем и фильтром «Ревью», но ручной
+правки класса и действий подтверждения пока нет.
 
 ## 5. Ключевые решения
 
@@ -213,25 +231,37 @@ relevant, role, hazard_class, other_reason, severity_*, notes`.
 ## 11. Полезные команды
 
 ```bash
+# Docker: полный стек
+docker compose up -d --build
+docker compose ps
+docker compose logs -f app
+docker compose down
+docker compose down -v          # удалит БД и кеш модели
+
+# Docker: команды внутри приложения
+docker compose exec app python -m app.ingest --all --limit 50
+docker compose exec app python -m app.pipeline --reset
+docker compose exec app alembic current
+docker compose run --rm app python -m app.pipeline --reset
+
 # БД
 docker compose up -d --wait db
-docker compose ps
 psql "postgresql://newsflow:newsflow@localhost:5433/newsflow"
 
-# Миграции
+# Миграции (локально)
 uv run alembic upgrade head
 uv run alembic current
 uv run alembic check
 
-# Ingest
+# Ingest (локально)
 uv run python -m app.ingest --all --limit 50
 uv run python -m app.ingest --feed tass --limit 20
 
-# Пайплайн
+# Пайплайн (локально)
 uv run --extra ml python -m app.pipeline --reset
 uv run --extra ml python -m app.pipeline
 
-# UI
+# UI (локально)
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 # Тесты/линтер
@@ -243,6 +273,9 @@ uv run ruff format .
 ## 12. Где что лежит
 
 ```
+Dockerfile             образ приложения с ML-extra
+docker-compose.yml     PostgreSQL + приложение
+docker/entrypoint.sh   ожидание БД, миграции, запуск
 app/main.py            FastAPI + Jinja2
 app/analytics.py       агрегаты для обзора пайплайна
 app/models/            Event, Article, ArticleMention, enum'ы
@@ -250,10 +283,11 @@ app/ingest/            RSS, нормализация, SimHash, запись
 app/pipeline/          анализ, гео, severity, эмбеддинги, кластеризация
 app/templates/         base, flow, index, event, sources, source_detail,
                        articles, collection, _macros
-app/static/style.css   CSS (редакционная тема)
-migrations/            0001–0003
-tests/                 71 тест
+app/static/style.css   CSS (Guardian-inspired тема)
+migrations/            0001–0004
+tests/                 72 теста
 docs/pipeline.md       контракт pipeline v0
+docs/presentation/     PPTX/PDF, текст выступления, скриншоты, сборка слайдов
 docs/referat_1_1...md  черновик главы 1.1
 README.md              установка на другой машине
 ```

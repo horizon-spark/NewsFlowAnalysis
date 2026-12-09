@@ -16,5 +16,39 @@ services:
       timeout: 5s
       retries: 12
 
+  app:
+    build: .
+    image: newsflow-analyzer:0.1.0
+    container_name: newsflow-app
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://newsflow:newsflow@db:5432/newsflow
+      EMBEDDING_MODEL: paraphrase-multilingual-MiniLM-L12-v2
+      EMBEDDING_DIM: "384"
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+      HF_HOME: /home/newsflow/.cache/huggingface
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://huggingface.co}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - hf_cache:/home/newsflow/.cache/huggingface
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  hf_cache:
