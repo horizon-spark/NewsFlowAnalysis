@@ -5,7 +5,6 @@
 кластеризация публикаций в события → визуализация результата.
 
 > Текущее состояние, ключевые решения и следующие шаги — в `HANDOFF.md`.
-> Презентация и текст выступления — в `docs/presentation/`.
 > Отчёт по практике в репозиторий не входит.
 
 ## Что уже работает
@@ -21,18 +20,16 @@
 - страница «Все статьи»: диагностика релевантности, роли и класса;
 - настраиваемая пагинация на событиях и статьях;
 - автоматический сбор RSS по расписанию с запуском пайплайна;
-- полная сборка и запуск через Docker Compose: БД + приложение, миграции при
-  старте, ML-зависимости внутри образа;
-- 72 теста, миграции Alembic `0001–0004`, спецификация `docs/pipeline.md`.
+- 71 тест, миграции Alembic `0001–0004`, спецификация `docs/pipeline.md`.
 
 ## Требования
 
 - Linux, macOS или Windows с WSL2;
-- Docker + Docker Compose v2 — для рекомендуемого запуска всего стека;
-- Python **3.12** (закреплён в `.python-version`) и
-  [uv](https://docs.astral.sh/uv/) — только для локального режима разработки;
+- Python **3.12** (закреплён в `.python-version`);
+- [uv](https://docs.astral.sh/uv/) — менеджер зависимостей;
+- Docker + Docker Compose v2 (рекомендуемый путь для PostgreSQL);
 - Git;
-- ~8–10 ГБ свободного места (Docker-образ с torch + модель эмбеддингов + БД);
+- ~5 ГБ свободного места (torch CPU + модель эмбеддингов + БД);
 - 8 ГБ RAM минимум, 16 ГБ комфортно;
 - доступ в интернет для RSS-фидов, Docker Hub и Hugging Face.
 
@@ -46,95 +43,13 @@ docker compose version
 git --version
 ```
 
-Если `uv` не установлен (нужен только для локального режима):
+Если `uv` не установлен:
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-## Быстрый старт через Docker Compose
-
-Рекомендуемый путь: PostgreSQL и само приложение собираются и запускаются
-одной командой. Docker-образ уже содержит ML-зависимости, поэтому ingest,
-пайплайн и автосбор работают без установки Python на хост.
-
-```bash
-git clone <URL-репозитория> NewsFlowAnalyzer
-cd NewsFlowAnalyzer
-
-cp .env.example .env
-docker compose up -d --build --wait
-```
-
-Открыть `http://127.0.0.1:8000`.
-
-Что происходит при старте:
-
-- поднимается PostgreSQL 16 + pgvector (`db`);
-- собирается образ приложения из `Dockerfile` (`app`);
-- приложение ждёт готовности БД, применяет `alembic upgrade head` и запускает
-  Uvicorn на `0.0.0.0:8000`;
-- модель эмбеддингов при первом запуске пайплайна скачивается в volume
-  `hf_cache`, поэтому переживает перезапуски и пересборки контейнера.
-
-Проверка живости и состояния:
-
-```bash
-curl http://127.0.0.1:8000/health
-docker compose ps
-docker compose logs -f app
-```
-
-Заполнить демонстрационными данными можно двумя способами.
-
-Через UI: откройте `http://127.0.0.1:8000/collection` и нажмите
-«Запустить сейчас». По умолчанию выбраны все фиды и включён запуск пайплайна
-после загрузки.
-
-Через CLI:
-
-```bash
-docker compose exec app python -m app.ingest --all --limit 50
-docker compose exec app python -m app.pipeline --reset
-```
-
-Разовые команды можно выполнять и в отдельном контейнере:
-
-```bash
-docker compose run --rm app python -m app.pipeline --reset
-```
-
-Остановка:
-
-```bash
-docker compose down          # остановить, данные сохранить
-docker compose down -v       # удалить БД и кеш модели
-```
-
-После изменения кода или зависимостей:
-
-```bash
-docker compose up -d --build --wait
-```
-
-Если порт `8000` занят:
-
-```bash
-APP_PORT=8010 docker compose up -d --build
-```
-
-Внутри compose приложение подключается к БД по адресу `db:5432`, а не
-`localhost:5433`: это задаётся переменной `DATABASE_URL` в
-`docker-compose.yml`. Порт `5433` нужен только для доступа к БД с хоста.
-
-> `.env` нужен compose для подстановки переменных и локального запуска, но в
-> Docker-образ не копируется. В контейнере действуют переменные из
-> `docker-compose.yml`.
-
-## Локальный запуск без контейнера приложения
-
-Этот вариант удобен для разработки: Python и `uv` работают на хосте, а
-PostgreSQL остаётся в Docker.
+## Быстрый старт
 
 ```bash
 git clone <URL-репозитория> NewsFlowAnalyzer
@@ -193,7 +108,6 @@ DATABASE_URL=postgresql+psycopg://newsflow:newsflow@localhost:5433/newsflow
 EMBEDDING_MODEL=paraphrase-multilingual-MiniLM-L12-v2
 EMBEDDING_DIM=384
 SCHEDULER_ENABLED=true
-APP_PORT=8000
 ```
 
 - PostgreSQL в `docker-compose.yml` проброшен на **5433**, чтобы не конфликтовать
@@ -203,27 +117,17 @@ APP_PORT=8000
 - Логин/пароль `newsflow/newsflow` — только для локальной разработки.
 - `SCHEDULER_ENABLED=false` полностью отключает встроенный планировщик
   автосбора. Ручной запуск со страницы «Автосбор» при этом остаётся доступен.
-- `APP_PORT` задаёт внешний порт приложения в Docker Compose (по умолчанию
-  `8000`); на локальный Uvicorn он не влияет.
 
 ### 2. PostgreSQL + pgvector
 
-Если приложение тоже запускается в Docker, отдельно поднимать БД не нужно:
-
-```bash
-docker compose up -d --build --wait
-docker compose ps
-```
-
-Если нужен только PostgreSQL (локальный запуск приложения):
+Рекомендуемый путь:
 
 ```bash
 docker compose up -d --wait db
 docker compose ps
 ```
 
-Ожидаемое состояние: контейнер `newsflow-db` со статусом `healthy`; при полном
-запуске — ещё `newsflow-app` со статусом `healthy` и порт `8000`.
+Ожидаемое состояние: контейнер `newsflow-db` со статусом `healthy`.
 
 Если Docker Hub недоступен или зависает на pull (типично для РФ), возьмите
 образ с зеркала и поставьте локальный тег:
@@ -370,18 +274,10 @@ uv run --extra ml python -m app.pipeline --reset
 `--limit N` ограничивает число статей, `--batch-size` — размер батча.
 
 При первом запуске скачивается модель `paraphrase-multilingual-MiniLM-L12-v2`
-(~470 МБ) в `~/.cache/huggingface` (в Docker — в volume `hf_cache`).
-Если Hugging Face медленный, локально:
+(~470 МБ) в `~/.cache/huggingface`. Если Hugging Face медленный:
 
 ```bash
 HF_ENDPOINT=https://hf-mirror.com uv run --extra ml python -m app.pipeline --reset
-```
-
-В Docker endpoint передаётся через переменную окружения:
-
-```bash
-HF_ENDPOINT=https://hf-mirror.com docker compose up -d --build
-docker compose exec app python -m app.pipeline --reset
 ```
 
 Модель и её размерность (384) связаны со схемой БД. Смена модели на другую
@@ -425,14 +321,6 @@ uv run --extra ml uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 ### 8. UI
 
-В Docker Compose UI уже запущен:
-
-```bash
-docker compose up -d --build
-```
-
-Локально без контейнера приложения:
-
 ```bash
 uv run --extra ml uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
@@ -442,9 +330,6 @@ uv run --extra ml uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```bash
 uv run --extra ml uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
-
-В Docker приложение уже слушает `0.0.0.0:8000`; доступ с другой машины
-определяется пробросом порта `APP_PORT` в `docker-compose.yml`.
 
 Страницы:
 
@@ -479,10 +364,6 @@ uv run ruff format .
 ## Структура
 
 ```text
-Dockerfile             образ приложения (Python 3.12 + ML-extra)
-docker-compose.yml     PostgreSQL + приложение
-docker/entrypoint.sh   ожидание БД, миграции, запуск команды
-.dockerignore          исключения из контекста сборки
 app/
   main.py            FastAPI + Jinja2-страницы
   analytics.py       агрегаты для «Потока данных» и источников
@@ -514,21 +395,8 @@ docker pull mirror.gcr.io/pgvector/pgvector:pg16
 docker tag mirror.gcr.io/pgvector/pgvector:pg16 pgvector/pgvector:pg16
 ```
 
-**`port is already allocated` / 5433 или 8000 занят**
-Для БД поменяйте `5433:5432` в `docker-compose.yml` и порт в `DATABASE_URL`.
-Для приложения задайте другой внешний порт:
-`APP_PORT=8010 docker compose up -d --build`.
-
-**Сборка Docker-образа занимает много места**
-Образ содержит torch и sentence-transformers, поэтому занимает около 3,8 ГБ.
-Для сборки и кеша модели рекомендуется не меньше 8–10 ГБ свободного места.
-Модель хранится в отдельном volume `hf_cache` и не пересчитывается при
-перезапуске.
-
-**Контейнер `app` не становится `healthy`**
-Посмотрите логи: `docker compose logs app`. Чаще всего это недоступная БД,
-неприменённая миграция или занятый порт. Проверьте `docker compose ps` и
-`curl http://127.0.0.1:8000/health`.
+**`port is already allocated` / 5433 занят**
+Поменяйте `5433:5432` в `docker-compose.yml` и порт в `DATABASE_URL`.
 
 **`connection refused` / `psycopg.OperationalError`**
 БД не запущена, не тот порт или неверные креды. Проверьте:
@@ -559,12 +427,8 @@ uv run alembic upgrade head
 `uv sync --extra ml` или используйте `uv run --extra ml`.
 
 **Падает скачивание модели с Hugging Face**
-Локально:
 `HF_ENDPOINT=https://hf-mirror.com uv run --extra ml python -m app.pipeline --reset`.
-В Docker:
-`HF_ENDPOINT=https://hf-mirror.com docker compose up -d --build`, затем
-`docker compose exec app python -m app.pipeline --reset`.
-Модель кешируется в `hf_cache`, повторный запуск быстрее.
+Модель кешируется, повторный запуск быстрее.
 
 **`alembic` жалуется на существующий тип/enum**
 База в промежуточном состоянии. Посмотрите `alembic current`; для чистой
@@ -607,8 +471,7 @@ uv run --extra ml uvicorn app.main:app --host 127.0.0.1 --port 8000
 - `credibility` и `resonance` — провизорные эвристики, веса не калиброваны.
 - K=1: одна статья — одна связь; M:N и K=5 — шаг развития.
 - МЧС федеральный и региональный считаются одной организацией.
-- `needs_review` показывается бейджем и фильтром «Ревью», но ручной правки
-  класса и действий «подтвердить/отклонить» в UI пока нет.
+- `needs_review` сохраняется в БД, но отдельная очередь ревью в UI пока не выведена.
 - Автосбор работает внутри UI-процесса: нет внешнего cron, ретраев и backoff.
 - В текущем пуле мало многостатейных инцидентов; кластеризация демонстрируется
   на сериях предупреждений МЧС.
@@ -618,8 +481,7 @@ uv run --extra ml uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 - Python закреплён в `.python-version` (3.12);
 - зависимости — `uv.lock`;
-- Docker-образ собирается из `Dockerfile` и `uv.lock`;
-- схема — миграции Alembic, голова `0004`; в контейнере применяются при старте;
+- схема — миграции Alembic, голова `0004`;
 - тексты статей хранятся в БД, эмбеддинги можно пересчитать;
 - настройки автосбора хранятся в БД;
 - версия анализа — `analysis_version = "pipeline-0.1"`.

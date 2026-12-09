@@ -1,45 +1,41 @@
 /* ==========================================================================
-   NewsFlow Analyzer — Guardian-inspired editorial theme
-   Белая бумага, тёмно-синий масthead, серые нейтрали и синие акценты.
-   Никаких дополнительных цветов. Без внешних шрифтов.
+   NewsFlow Analyzer — «редакция» / editorial theme
+   Тёплая бумажная палитра, наборные заголовки, чернильный + сигнальный
+   красный акцент. Без внешних шрифтов: всё на системных стеках.
    ========================================================================== */
 
 :root {
-  /* Blue-first palette: white paper, navy accents, gray neutrals.
-     Никаких дополнительных акцентных цветов — только синий и серый. */
-  --paper: #ffffff;
-  --paper-2: #f6f6f6;
-  --surface: #ffffff;
-  --surface-2: #f6f6f6;
-  --ink: #121212;
-  --ink-soft: #333333;
-  --muted: #707070;
-  --muted-2: #999999;
-  --line: #dcdcdc;
-  --line-strong: #b8b8b8;
-  --accent: #052962;
-  --accent-strong: #041f4a;
-  --accent-soft: #e5ebf3;
-  --blue: #052962;
-  --blue-mid: #506991;
-  --blue-soft: #e5ebf3;
-  --blue-tint: #dce6f2;
-  --blue-light: #edf2f8;
-  --blue-line: #c9d4e8;
-  --button: #052962;
-  --button-hover: #041f4a;
+  /* palette */
+  --paper: #f2f0ea;
+  --paper-2: #e9e6dd;
+  --surface: #fffefb;
+  --surface-2: #f7f5ef;
+  --ink: #201d18;
+  --ink-soft: #453f36;
+  --muted: #7b7567;
+  --muted-2: #a39c8f;
+  --line: #e2ddd0;
+  --line-strong: #cfc8b9;
+  --accent: #b02e24;        /* сигнальный красный — бренд и акценты */
+  --accent-strong: #8c231b;
+  --accent-soft: #f8e9e6;
+  --amber: #a15c07;
+  --amber-soft: #faf0d9;
+  --green: #1f7a4d;
+  --green-soft: #e3f1e9;
+  --blue: #2b4c9b;
+  --blue-soft: #e6ecf7;
 
   /* geometry */
-  --radius: 4px;
-  --radius-sm: 2px;
-  --shadow: 0 1px 0 rgba(18, 18, 18, 0.04);
-  --shadow-lg: 0 18px 48px rgba(5, 41, 98, 0.18);
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(32, 29, 24, 0.06);
+  --shadow-lg: 0 18px 48px rgba(32, 29, 24, 0.18);
 
   /* type */
-  --serif: "GH Guardian Headline", "Guardian Egyptian Web", Georgia,
-           "Times New Roman", "Liberation Serif", "Nimbus Roman", serif;
-  --sans: "GuardianTextSans", "Guardian Text Sans Web", "Helvetica Neue",
-          Helvetica, "Segoe UI", Arial, sans-serif;
+  --serif: Georgia, "Times New Roman", "Liberation Serif", "Nimbus Roman", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+          Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono",
           "Liberation Mono", Menlo, Consolas, monospace;
 }
@@ -98,9 +94,9 @@ main {
 /* --- masthead ------------------------------------------------------------- */
 
 .topbar {
-  background: var(--blue);
+  background: #1c1a16;
   color: #fff;
-  border-top: 3px solid var(--accent-strong);
+  border-top: 3px solid var(--accent);
 }
 
 .topbar-inner {
@@ -131,7 +127,7 @@ main {
 }
 
 .brand em {
-  color: var(--blue-line);
+  color: #e08a80;
   font-weight: 400;
   font-style: italic;
 }
@@ -143,7 +139,7 @@ main {
 }
 
 .nav a {
-  color: #c9d4e8;
+  color: #cfc8bb;
   font-size: 14px;
   padding: 6px 0;
   border-bottom: 2px solid transparent;
@@ -156,7 +152,7 @@ main {
 
 .nav a.active {
   color: #fff;
-  border-bottom-color: #ffffff;
+  border-bottom-color: var(--accent);
   text-decoration: none;
 }
 
@@ -227,7 +223,7 @@ button {
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   padding: 0 16px;
-  background: var(--button);
+  background: var(--ink);
   color: #fff;
   font: inherit;
   font-size: 14px;
@@ -237,7 +233,7 @@ button {
 }
 
 button:hover {
-  background: var(--button-hover);
+  background: #37322a;
 }
 
 button:disabled {
@@ -251,14 +247,14 @@ button:disabled {
   height: 38px;
   padding: 0 14px;
   border-radius: var(--radius-sm);
-  background: var(--button);
+  background: var(--ink);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
 }
 
 .button-link:hover {
-  background: var(--button-hover);
+  background: #37322a;
   text-decoration: none;
 }
 
@@ -505,9 +501,6 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* Semantic status colors: they return the original editorial palette,
-   while the rest of the interface stays blue and gray. */
-
 /* kind */
 .kind-incident { background: #f9e3e1; color: #a6281c; border-color: #f0c9c4; }
 .kind-warning { background: #faf0d9; color: #a15c07; border-color: #eeddb8; }
@@ -530,22 +523,21 @@ button:disabled {
 .role-mention { background: #efede6; color: #6b6559; border-color: #ded9cc; }
 
 /* status */
-.badge-official { background: #e3f1e9; color: #1f7a4d; border-color: #c5e2d2; }
-.badge-ok { background: #e3f1e9; color: #1f7a4d; border-color: #c5e2d2; }
+.badge-official { background: var(--green-soft); color: var(--green); border-color: #c5e2d2; }
+.badge-ok { background: var(--green-soft); color: var(--green); border-color: #c5e2d2; }
 .badge-muted { background: #efede6; color: #7b7567; border-color: #ded9cc; }
-.badge-review { background: #faf0d9; color: #a15c07; border-color: #eeddb8; }
 
 /* health */
-.health-badge-ok { background: #e3f1e9; color: #1f7a4d; border-color: #c5e2d2; }
-.health-badge-lagging { background: #faf0d9; color: #a15c07; border-color: #eeddb8; }
+.health-badge-ok { background: var(--green-soft); color: var(--green); border-color: #c5e2d2; }
+.health-badge-lagging { background: var(--amber-soft); color: var(--amber); border-color: #eeddb8; }
 .health-badge-stale { background: #f9e3e1; color: #a6281c; border-color: #f0c9c4; }
 .health-badge-empty { background: #efede6; color: #6b6559; border-color: #ded9cc; }
 
 /* collection status pills */
-.status-pill.status-success { background: #e3f1e9; color: #1f7a4d; border-color: #c5e2d2; }
-.status-pill.status-partial { background: #faf0d9; color: #a15c07; border-color: #eeddb8; }
+.status-pill.status-success { background: var(--green-soft); color: var(--green); border-color: #c5e2d2; }
+.status-pill.status-partial { background: var(--amber-soft); color: var(--amber); border-color: #eeddb8; }
 .status-pill.status-error { background: #f9e3e1; color: #a6281c; border-color: #f0c9c4; }
-.status-pill.status-running { background: #e6ecf7; color: #2b4c9b; border-color: #cdd9ee; }
+.status-pill.status-running { background: var(--blue-soft); color: var(--blue); border-color: #cdd9ee; }
 .status-pill.status-never { background: #efede6; color: #6b6559; border-color: #ded9cc; }
 
 /* --- event list ----------------------------------------------------------- */
@@ -934,7 +926,7 @@ button:disabled {
 
 .source-card.health-ok { border-left-color: #2f9e63; }
 .source-card.health-lagging { border-left-color: #d99822; }
-.source-card.health-stale { border-left-color: #a6281c; }
+.source-card.health-stale { border-left-color: var(--accent); }
 .source-card.health-empty { border-left-color: var(--line-strong); }
 
 .source-header {
@@ -943,7 +935,7 @@ button:disabled {
 
 .source-header.health-ok { border-left-color: #2f9e63; }
 .source-header.health-lagging { border-left-color: #d99822; }
-.source-header.health-stale { border-left-color: #a6281c; }
+.source-header.health-stale { border-left-color: var(--accent); }
 .source-header.health-empty { border-left-color: var(--line-strong); }
 
 .source-top {
@@ -1125,7 +1117,7 @@ button:disabled {
 }
 
 .funnel-fill {
-  background: var(--accent);
+  background: linear-gradient(90deg, var(--accent), #d98a82);
 }
 
 /* --- activity timeline ---------------------------------------------------- */
@@ -1209,9 +1201,9 @@ button:disabled {
   border-radius: 4px 4px 0 0;
 }
 
-.timeline-bar.all { background: #dcdcdc; }
+.timeline-bar.all { background: #d6d0c2; }
 .timeline-bar.relevant { background: var(--accent); }
-.timeline-bar.events { background: var(--blue-mid); }
+.timeline-bar.events { background: #7f56d9; }
 
 .timeline-date,
 .timeline-count {
@@ -1243,9 +1235,9 @@ button:disabled {
   margin-right: 5px;
 }
 
-.legend-dot.all { background: #dcdcdc; }
+.legend-dot.all { background: #d6d0c2; }
 .legend-dot.relevant { background: var(--accent); }
-.legend-dot.events { background: var(--blue-mid); }
+.legend-dot.events { background: #7f56d9; }
 
 /* --- collection settings -------------------------------------------------- */
 
@@ -1253,7 +1245,7 @@ button:disabled {
   margin-top: 16px;
   padding: 12px 14px;
   border-left: 3px solid #d99822;
-  background: #faf0d9;
+  background: var(--amber-soft);
   color: #7a4a05;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   font-size: 13px;
@@ -1261,14 +1253,14 @@ button:disabled {
 
 .notice.success {
   border-left-color: #2f9e63;
-  background: #e3f1e9;
-  color: #1f7a4d;
+  background: var(--green-soft);
+  color: var(--green);
 }
 
 .notice.error {
-  border-left-color: #a6281c;
-  background: #f8e9e6;
-  color: #8c231b;
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 .collection-card {

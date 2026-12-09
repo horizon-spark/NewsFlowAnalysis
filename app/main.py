@@ -221,7 +221,6 @@ def _event_conditions(
     hazard_class: str | None,
     kind: str | None,
     q: str | None,
-    review: bool = False,
 ) -> list:
     conditions = []
     if hazard_class == "none":
@@ -230,8 +229,6 @@ def _event_conditions(
         conditions.append(Event.hazard_class == hazard_class)
     if kind:
         conditions.append(Event.kind == kind)
-    if review:
-        conditions.append(Event.needs_review.is_(True))
     if q:
         conditions.append(Event.title.ilike(f"%{q}%"))
     return conditions
@@ -247,7 +244,6 @@ def _event_cards(
     hazard_class: str | None = None,
     kind: str | None = None,
     q: str | None = None,
-    review: bool = False,
     sort: str = "resonance",
     limit: int = 100,
     offset: int = 0,
@@ -282,7 +278,7 @@ def _event_cards(
         select(Event, primary_count, mention_count, source_count, first_lead.label("lead"))
         .outerjoin(ArticleMention, ArticleMention.event_id == Event.id)
         .outerjoin(Article, Article.id == ArticleMention.article_id)
-        .where(*_event_conditions(hazard_class=hazard_class, kind=kind, q=q, review=review))
+        .where(*_event_conditions(hazard_class=hazard_class, kind=kind, q=q))
         .group_by(Event.id)
         .order_by(*order_by)
         .offset(offset)
@@ -462,7 +458,6 @@ def index(
     hazard_class: str | None = None,
     kind: str | None = None,
     q: str | None = None,
-    review: str | None = None,
     sort: str = "resonance",
     page: int = 1,
     per_page: int | None = None,
@@ -471,7 +466,6 @@ def index(
     valid_kinds = {item.value for item in EventKind}
     selected_class = hazard_class if hazard_class in valid_classes else None
     selected_kind = kind if kind in valid_kinds else None
-    selected_review = review == "yes"
     selected_sort = sort if sort in SORT_LABELS else "resonance"
     selected_per_page = per_page if per_page in PAGE_SIZE_OPTIONS else DEFAULT_PAGE_SIZE
 
@@ -479,12 +473,8 @@ def index(
         hazard_class=selected_class,
         kind=selected_kind,
         q=q,
-        review=selected_review,
     )
     total = _event_count(session, conditions)
-    review_total = session.scalar(
-        select(func.count()).select_from(Event).where(Event.needs_review.is_(True))
-    ) or 0
     pages = max((total + selected_per_page - 1) // selected_per_page, 1)
     current_page = min(max(page, 1), pages)
     offset = (current_page - 1) * selected_per_page
@@ -494,7 +484,6 @@ def index(
         hazard_class=selected_class,
         kind=selected_kind,
         q=q,
-        review=selected_review,
         sort=selected_sort,
         limit=selected_per_page,
         offset=offset,
@@ -504,8 +493,6 @@ def index(
         "hazard_class": selected_class,
         "kind": selected_kind,
         "q": q or "",
-        "review": selected_review,
-        "review_total": int(review_total),
         "sort": selected_sort,
         "total": total,
         "page": current_page,
@@ -517,17 +504,11 @@ def index(
                 bool(selected_class),
                 bool(selected_kind),
                 bool(q),
-                selected_review,
                 selected_sort != "resonance",
             ]
         ),
     }
     return templates.TemplateResponse(request=request, name="index.html", context=context)
-
-
-@app.get("/review")
-def review_queue() -> RedirectResponse:
-    return RedirectResponse(url="/?review=yes", status_code=307)
 
 
 @app.get("/events/{event_id}", response_class=HTMLResponse)

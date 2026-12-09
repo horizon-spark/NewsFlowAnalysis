@@ -20,9 +20,7 @@ from app.models import (
 )
 
 
-def _seed_event(
-    session: Session, *, suffix: str = "", needs_review: bool = False
-) -> tuple[Event, Article]:
+def _seed_event(session: Session, *, suffix: str = "") -> tuple[Event, Article]:
     title = "Авария на теплотрассе" + suffix
     event = Event(
         kind=EventKind.INCIDENT,
@@ -34,7 +32,6 @@ def _seed_event(
         severity={"affected": 4000},
         credibility=0.5,
         resonance=1.2,
-        needs_review=needs_review,
         centroid_n=0,
     )
     session.add(event)
@@ -78,42 +75,11 @@ def test_index_and_event_detail(connection: Connection) -> None:
 
     assert index.status_code == 200
     assert "Авария на теплотрассе" in index.text
-    assert "Ревью" in index.text
+    assert "/review" not in index.text
     assert detail.status_code == 200
     assert "Авария на теплотрассе" in detail.text
     assert "Без тепла остались жители микрорайона" in detail.text
     assert "Сохранить класс" not in detail.text
-
-
-def test_review_filter_and_badge(connection: Connection) -> None:
-    with Session(bind=connection) as session:
-        normal, _ = _seed_event(session, suffix=" обычная")
-        reviewed, _ = _seed_event(session, suffix=" проверяемая", needs_review=True)
-
-        def override():
-            yield session
-
-        app.dependency_overrides[get_session] = override
-        try:
-            client = TestClient(app)
-            all_events = client.get("/")
-            review_events = client.get("/?review=yes")
-            redirect = client.get("/review", follow_redirects=False)
-        finally:
-            app.dependency_overrides.clear()
-
-    assert all_events.status_code == 200
-    assert normal.title in all_events.text
-    assert reviewed.title in all_events.text
-    assert "badge-review" in all_events.text
-    assert "Требуют проверки:" in all_events.text
-
-    assert review_events.status_code == 200
-    assert reviewed.title in review_events.text
-    assert normal.title not in review_events.text
-
-    assert redirect.status_code == 307
-    assert redirect.headers["location"] == "/?review=yes"
 
 
 def test_flow_page(connection: Connection) -> None:
@@ -212,9 +178,7 @@ def test_removed_pages_are_not_available(connection: Connection) -> None:
     app.dependency_overrides[get_session] = override
     try:
         client = TestClient(app)
-        review = client.get("/review", follow_redirects=False)
-        assert review.status_code == 307
-        assert review.headers["location"] == "/?review=yes"
+        assert client.get("/review").status_code == 404
         assert client.get("/overview").status_code == 404
         assert client.get("/export/events.csv").status_code == 404
         assert client.get("/export/articles.csv").status_code == 404

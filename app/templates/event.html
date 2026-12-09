@@ -23,9 +23,6 @@
     {% if event.official_confirmed %}
     <span class="badge badge-official">официально</span>
     {% endif %}
-    {% if event.needs_review %}
-    <span class="badge badge-review">на проверке</span>
-    {% endif %}
   </div>
   <h1>{{ event.title or "Без заголовка" }}</h1>
   <div class="event-meta">
